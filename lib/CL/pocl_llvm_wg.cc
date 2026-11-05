@@ -40,6 +40,7 @@ IGNORE_COMPILER_WARNING("-Wunused-parameter")
 #include <llvm/MC/TargetRegistry.h>
 #include <llvm/Analysis/TargetLibraryInfo.h>
 #include <llvm/Analysis/TargetTransformInfo.h>
+#include <llvm/IR/DebugInfo.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/Module.h>
 #include <llvm/IR/PassTimingInfo.h>
@@ -54,10 +55,13 @@ IGNORE_COMPILER_WARNING("-Wunused-parameter")
 #include <llvm/Target/TargetOptions.h>
 #include <llvm/Transforms/IPO/Internalize.h>
 #include <llvm/Transforms/Utils/Cloning.h>
+#include <llvm/Transforms/Utils/LoopUtils.h>
 // legacy PassManager is needed for CodeGen, even if new PM is used for IR
 #include <llvm/IR/LegacyPassManager.h>
 #include <llvm/Analysis/CGSCCPassManager.h>
 #include <llvm/Analysis/LoopAnalysisManager.h>
+#include <llvm/Analysis/LoopInfo.h>
+#include <llvm/IR/Dominators.h>
 #include <llvm/Passes/PassBuilder.h>
 #include <llvm/Passes/StandardInstrumentations.h>
 #include <llvm/Transforms/Scalar/LoopPassManager.h>
@@ -1625,6 +1629,51 @@ void populateModulePM([[maybe_unused]] void *Passes, void *Module,
   if (Module) {
     llvm::Module *Mod = (llvm::Module *)Module;
     MPM.run(*Mod, MAM);
+  }
+}
+
+// Clang's -fno-unroll-loops, which pocl used to keep loop unrolling for the
+// kernel compiler, also puts llvm.loop.unroll.disable on every loop without a
+// pragma. The kernel compiler then can't tell a plain loop from one with
+// '#pragma nounroll', and unroll-barrier-loops must leave the latter alone.
+// Instead, Clang emits unoptimized IR and this runs its -O<OptL> pipeline,
+// with unrolling and vectorization still left to the kernel compiler.
+void optimizeFrontendModule(llvm::Module &Mod, cl_device_id Dev, unsigned OptL,
+                            bool TrackAssignments) {
+  // Clang adds this pass at the start of its pipeline.
+  if (TrackAssignments) {
+    ModuleAnalysisManager MAM;
+    AssignmentTrackingPass().run(Mod, MAM);
+  }
+
+  // Clang creates a target machine for the module's triple and CPU, which
+  // provides the TTI and the target's pipeline callbacks.
+  std::unique_ptr<TargetMachine> TM(
+      GetTargetMachine(Dev->llvm_target_triplet, Dev->llvm_cpu));
+  populateModulePM(nullptr, &Mod, OptL, /*Vectorize=*/false, TM.get());
+
+  // Without an explicit interleave count, the loop vectorizer doesn't
+  // interleave a loop with llvm.loop.unroll.disable
+  // (LoopVectorizeHints::getInterleave), so it didn't interleave the loops
+  // that -fno-unroll-loops marked. Keep it that way for them.
+  for (Function &F : Mod) {
+    if (F.isDeclaration())
+      continue;
+    DominatorTree DT(F);
+    LoopInfo LI(DT);
+    for (Loop *L : LI.getLoopsInPreorder()) {
+      bool HasHint = false;
+      if (MDNode *LoopID = L->getLoopID())
+        for (const MDOperand &Op : drop_begin(LoopID->operands()))
+          if (auto *Node = dyn_cast<MDNode>(Op))
+            if (auto *Name = dyn_cast_or_null<MDString>(
+                    Node->getNumOperands() ? Node->getOperand(0).get()
+                                           : nullptr))
+              HasHint |= Name->getString().starts_with("llvm.loop.unroll.") ||
+                         Name->getString() == "llvm.loop.interleave.count";
+      if (!HasHint)
+        addStringMetadataToLoop(L, "llvm.loop.interleave.count", 1);
+    }
   }
 }
 
