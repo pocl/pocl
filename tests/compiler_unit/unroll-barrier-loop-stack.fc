@@ -1,0 +1,7 @@
+CHECK-LABEL: /handoff/4096-1-1/parallel.bc
+CHECK-NOT: ex_phi.pocl_context
+CHECK-LABEL: /wide/0-0-0/parallel.bc
+CHECK-LABEL: /wide/256-1-1/parallel.bc
+CHECK-NOT: ex_phi.pocl_context
+CHECK-LABEL: /wide/4096-1-1/parallel.bc
+CHECK: ex_phi.pocl_context

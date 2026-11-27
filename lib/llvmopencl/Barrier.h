@@ -139,6 +139,17 @@ namespace pocl {
       return false;
     }
 
+    // Returns true if a barrier lies between From and To, which must be in
+    // the same basic block with From first.
+    static bool hasBarrierBetween(const llvm::Instruction *From,
+                                  const llvm::Instruction *To) {
+      for (const llvm::Instruction *I = From->getNextNode(); I != To;
+           I = I->getNextNode())
+        if (llvm::isa<Barrier>(I))
+          return true;
+      return false;
+    }
+
 
     // Returns true in case the given basic block ends with a barrier,
     // that is, contains only a branch instruction after a barrier call.

@@ -972,6 +972,10 @@ pocl_llvm_run_pocl_passes(llvm::Module *Bitcode,
                        Device->max_work_item_sizes[1]);
   setModuleIntMetadata(Bitcode, "device_max_witem_sizes_2",
                        Device->max_work_item_sizes[2]);
+  setModuleIntMetadata(Bitcode, "device_max_work_group_size",
+                       Device->max_work_group_size);
+  setModuleIntMetadata(Bitcode, "device_max_unrolled_stack_growth",
+                       Device->max_unrolled_stack_growth);
 
   std::string Opts;
   if (Program->compiler_options)

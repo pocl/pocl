@@ -1300,6 +1300,12 @@ struct _cl_device_id {
    * compiler can always handle the work-item context data correctly. */
   size_t work_group_stack_size;
 
+  /* The number of bytes of stack that the automatic full unrolling of a loop
+     with barriers may add to a work-group function, for the work-item context
+     data of the copies. Explicitly requested unrolling ignores it. Zero only
+     allows unrolling that adds no stack. */
+  size_t max_unrolled_stack_growth;
+
   /* If > 0, specialized versions of the work-group functions are generated
      which assume each grid dimension is of at most the given width. This
      assumption can be then taken in account in IR optimization and codegen
