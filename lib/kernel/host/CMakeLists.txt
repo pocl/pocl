@@ -584,7 +584,13 @@ function(compile_sleef VARIANT SLEEF_CONFIG SLEEF_CONFIG_NEW SLEEF_BC)
   # the "runtime/clGetKernelArgInfo" requires working images with spir,
   # that only works if we're using the new (generated) wrappers
   set(HAVE_WORKING_IMAGES_WITH_SPIR OFF CACHE BOOL "image functions work with SPIR" FORCE)
-  if(HOST_DEVICE_ADDRESS_BITS EQUAL 32)
+  set(SPIR_WRAPPER_FILE "")
+  if(NOT ENABLE_STATIC_SPIR_WRAPPER)
+    # the SPIR wrappers are generated at link time (lib/llvmopencl/SPIRWrappers.cc)
+    if(HOST_CPU_ENABLE_SPIRV)
+      set(HAVE_WORKING_IMAGES_WITH_SPIR ON CACHE BOOL "image functions work with SPIR" FORCE)
+    endif()
+  elseif(HOST_DEVICE_ADDRESS_BITS EQUAL 32)
     set(SPIR_WRAPPER_FILE "host/spir_wrapper32.ll")
   else()
     if(RISCV)
@@ -621,7 +627,7 @@ function(compile_sleef VARIANT SLEEF_CONFIG SLEEF_CONFIG_NEW SLEEF_BC)
       set(STR "#define SLEEF_VEC_${VECSIZE}_AVAILABLE\n")
       file(APPEND "${SLEEF_CONFIG_NEW}" "${STR}")
 
-      if(HOST_CPU_ENABLE_SPIRV AND NOT SPIR_WRAPPER_FILE)
+      if(HOST_CPU_ENABLE_SPIRV AND ENABLE_STATIC_SPIR_WRAPPER AND NOT SPIR_WRAPPER_FILE)
         if (ARM)
           generate_cpu_spir_wrapper(cpu_arm ${VARIANT} ${VECSIZE} SPIR_WRAPPER_FILE)
         endif()
@@ -646,7 +652,7 @@ function(compile_sleef VARIANT SLEEF_CONFIG SLEEF_CONFIG_NEW SLEEF_BC)
 
   endforeach()
 
-  if(HOST_CPU_ENABLE_SPIRV)
+  if(HOST_CPU_ENABLE_SPIRV AND SPIR_WRAPPER_FILE)
     compile_ll_to_bc("${SPIR_WRAPPER_FILE}" "${VARIANT}" BC_FILE_LIST)
   endif()
 
