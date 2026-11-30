@@ -38,6 +38,9 @@
 //    mangling-independent key (base name + OpenCL parameter types), see
 //    getOpenCLBuiltinKey(). The library is indexed by base name first,
 //    so only the overloads of the needed builtins are demangled.
+//    The "_cl_"-prefixed builtins are preferred; library functions defined
+//    under the unprefixed OpenCL name (e.g. get_global_id with Microsoft
+//    mangling) are used if there's no prefixed one.
 //
 // 2) adapts the arguments and return value, purely by comparing the SPIR
 //    declaration's LLVM signature with the library function's LLVM
@@ -63,6 +66,7 @@ IGNORE_COMPILER_WARNING("-Wunused-parameter")
 IGNORE_COMPILER_WARNING("-Wmaybe-uninitialized")
 
 #include <llvm/ADT/DenseMap.h>
+#include <llvm/ADT/STLExtras.h>
 #include <llvm/ADT/SmallVector.h>
 #include <llvm/ADT/StringMap.h>
 #include <llvm/Demangle/ItaniumDemangle.h>
@@ -685,9 +689,15 @@ std::string builtinKey(StringRef MangledName, const KeyContext &C) {
   return "";
 }
 
+// Indexes the library functions by base name. Both the "_cl_"-prefixed
+// builtins and the unprefixed functions are indexed: some builtins
+// (work-item functions, barrier, work_group_* collectives...) are defined
+// without the prefix, under their OpenCL name mangled for the target. With
+// Itanium mangling such a function already has the SPIR name, but e.g. with
+// Microsoft mangling it needs a wrapper too.
 class LibraryIndex {
-  // base name (without _cl_) -> library functions with that name
-  StringMap<SmallVector<const Function *, 4>> ByName;
+  // base name (without _cl_) -> (rank, library function) sorted by rank
+  StringMap<SmallVector<std::pair<unsigned, const Function *>, 4>> ByName;
   DenseMap<const Function *, std::string> Keys;
   KeyContext LibCtx;
 
@@ -696,14 +706,15 @@ public:
       : LibCtx{T, /*LibraryName=*/true} {
     for (const Function &F : Lib) {
       StringRef Base = mangledBaseName(F.getName());
-      if (!Base.consume_front(LibPrefix))
+      if (Base.empty())
         continue;
+      bool Prefixed = Base.consume_front(LibPrefix);
+      // Prefer definitions, then the prefixed functions.
+      unsigned Rank = (F.isDeclaration() ? 2 : 0) + (Prefixed ? 0 : 1);
       auto &Vec = ByName[Base];
-      // prefer definitions
-      if (F.isDeclaration())
-        Vec.push_back(&F);
-      else
-        Vec.insert(Vec.begin(), &F);
+      auto It = llvm::find_if(
+          Vec, [Rank](const auto &E) { return E.first > Rank; });
+      Vec.insert(It, {Rank, &F});
     }
   }
 
@@ -711,7 +722,7 @@ public:
     auto It = ByName.find(BaseName);
     if (It == ByName.end())
       return nullptr;
-    for (const Function *F : It->second) {
+    for (const auto &[Rank, F] : It->second) {
       auto KI = Keys.find(F);
       if (KI == Keys.end())
         KI = Keys.try_emplace(F, builtinKey(F->getName(), LibCtx)).first;
@@ -890,6 +901,11 @@ public:
     Wrapper->removeFnAttr(Attribute::OptimizeNone);
     Wrapper->addFnAttr(Attribute::AlwaysInline);
     Wrapper->addFnAttr(Attribute::NoUnwind);
+    // e.g. barrier: the wrapper must not be moved / duplicated either
+    if (LibF->hasFnAttribute(Attribute::Convergent))
+      Wrapper->addFnAttr(Attribute::Convergent);
+    if (LibF->hasFnAttribute(Attribute::NoDuplicate))
+      Wrapper->addFnAttr(Attribute::NoDuplicate);
     return true;
   }
 };
