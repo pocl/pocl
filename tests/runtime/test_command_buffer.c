@@ -46,6 +46,34 @@ main (int _argc, char **_argv)
   if (skip != 0)
     return skip;
 
+  /* Mutable dispatch is only advertised with some mutable fields, and
+     simultaneous use, which belongs to it, only with mutable dispatch. */
+  size_t exts_size = 0;
+  CHECK_CL_ERROR (
+    clGetDeviceInfo (device, CL_DEVICE_EXTENSIONS, 0, NULL, &exts_size));
+  char *exts = malloc (exts_size);
+  TEST_ASSERT (exts != NULL);
+  CHECK_CL_ERROR (
+    clGetDeviceInfo (device, CL_DEVICE_EXTENSIONS, exts_size, exts, NULL));
+  int has_mutable
+    = strstr (exts, "cl_khr_command_buffer_mutable_dispatch") != NULL;
+  free (exts);
+  if (has_mutable)
+    {
+      cl_mutable_dispatch_fields_khr mutable_caps = 0;
+      CHECK_CL_ERROR (
+        clGetDeviceInfo (device, CL_DEVICE_MUTABLE_DISPATCH_CAPABILITIES_KHR,
+                         sizeof (mutable_caps), &mutable_caps, NULL));
+      TEST_ASSERT (mutable_caps != 0);
+    }
+  cl_device_command_buffer_capabilities_khr cmdbuf_caps = 0;
+  CHECK_CL_ERROR (clGetDeviceInfo (device,
+                                   CL_DEVICE_COMMAND_BUFFER_CAPABILITIES_KHR,
+                                   sizeof (cmdbuf_caps), &cmdbuf_caps, NULL));
+  TEST_ASSERT (
+    has_mutable
+    || !(cmdbuf_caps & CL_COMMAND_BUFFER_CAPABILITY_SIMULTANEOUS_USE_KHR));
+
   cl_int error;
   cl_context context = clCreateContext (NULL, 1, &device, NULL, NULL, &error);
   CHECK_CL_ERROR (error);

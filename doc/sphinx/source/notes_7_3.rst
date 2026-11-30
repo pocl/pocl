@@ -64,6 +64,10 @@ Runtime fixes & features
 * `clCreateCommandBufferKHR` and `clCommandNDRangeKernelKHR` now reject an
   unknown property before reading its value, instead of reading past the end
   of a properties list that stops at the invalid key.
+* pocld no longer reports `cl_khr_command_buffer_mutable_dispatch` nor the
+  `CL_COMMAND_BUFFER_CAPABILITY_SIMULTANEOUS_USE_KHR` command-buffer capability
+  for remote devices, which forwarded them from the server's device but did
+  not support them.
 
 ===========================
 Driver-specific features
