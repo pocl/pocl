@@ -412,9 +412,20 @@ const msd::Node *templateArg(const msd::IdentifierNode *Id, size_t I) {
   return Id->TemplateParams->Nodes[I];
 }
 
+// Returns true for the (TypeNode-derived) node kinds that can appear in
+// OpenCL builtin signatures. Note: NodeKind::TypeStart/TypeEnd only exist
+// since LLVM 21, so check the kinds explicitly.
 bool isMSType(const msd::Node *N) {
-  return N != nullptr && N->kind() >= msd::NodeKind::TypeStart &&
-         N->kind() <= msd::NodeKind::TypeEnd;
+  if (N == nullptr)
+    return false;
+  switch (N->kind()) {
+  case msd::NodeKind::PrimitiveType:
+  case msd::NodeKind::PointerType:
+  case msd::NodeKind::TagType:
+    return true;
+  default:
+    return false;
+  }
 }
 
 std::string msTypeKey(const msd::Node *N, const KeyContext &C);
