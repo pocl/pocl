@@ -3,12 +3,10 @@
 # A script to generate wrapping functions (SPIR-mangled with SPIR AS) that will wrap
 # calls to target-specific kernel library functions (with OpenCL-mangled names and AS).
 #
-# e.g. with x86-64 CPU target,
+# e.g. with x86-64 CPU target, this function (from a binary produced by e.g. SPIR-V translator): 
 #    _Z5frexpfPU3AS3i(float %x, i32 addrspace(1)* %y)
-# would call
+#... would call the target-specific PoCL library function:
 #    _Z9_cl_frexpfPU7CLlocali(float %x, i32 * %1)
-#
-# output is LLVM IR text format.
 #
 # Usage: python3 generate_spir_wrapper.py [-q] [-g] [-m] [-t <target>] [-r <register_size>] OUTPUT
 # ... place the file in the target-specific lib/kernel subdirectory.
@@ -16,13 +14,12 @@
 # Notes for CPU SPIR wrapper:
 # 1) this expects the target kernel library to have a single AS (the default);
 #    it inserts addrspace casts.
-# 2) the CPU platform ABI complicates things by coercing arguments and using byval/sret,
+# 2) the platform ABI complicates things by coercing arguments and using byval/sret,
 #    which means we need different wrappers for different CPUs and CPU groups
-#    (depending on largest register size available)
-# 3) target kernel library is expected to prefix functions. This is required
-#    even if the mangled names are the same, because the calling conv
-#    is different for SPIR and some LLVM pass will remove the calls
-#    with mismatched calling conv.
+#    (depending on ABI and largest register size available)
+# 3) PoCL's target kernel library is expected to prefix functions (with _cl_). This is required
+#    even if the mangled names are the same, because the calling conv is different
+#    for SPIR and some LLVM pass will remove calls with mismatched calling conv.
 # 4) the above applies to the System V and AArch64/RISC-V ABIs. On x86-64 MinGW,
 #    clang passes and returns all vectors directly (the backend lowers the large
 #    ones itself), so the wrappers must not do any of this; see --mingw.
@@ -1373,6 +1370,8 @@ for arg_type in FGENTYPES:
 		uarg_type = 'm'
 	elif arg_type == 'f':
 		uarg_type = 'j'
+	elif arg_type == 'Dh':
+		uarg_type = 't'
 	elif arg_type in ['c', 's', 'i', 'l']:
 		uarg_type = INVERT_SIGN[arg_type]
 	else:
