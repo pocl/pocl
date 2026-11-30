@@ -47,8 +47,10 @@ namespace pocl {
 /// The names of the library functions the wrappers call are added
 /// to \p DeclaredFunctions, so that the linker copies them over.
 ///
-/// \returns the number of generated wrappers, or -1 on error (with
-/// a message appended to \p Log).
+/// If a wrapper can't be generated, the builtin is left undefined (so the
+/// linker reports it as unresolved) and a message is appended to \p Log.
+///
+/// \returns the number of generated wrappers.
 int generateSPIRWrappers(llvm::Module &Program, const llvm::Module &Lib,
                          llvm::StringSet<> &DeclaredFunctions,
                          std::string &Log);
@@ -56,10 +58,14 @@ int generateSPIRWrappers(llvm::Module &Program, const llvm::Module &Lib,
 /// Returns a mangling-independent key describing the OpenCL signature
 /// of the given mangled (Itanium or Microsoft) function name, e.g.
 /// "frexp(vec8<float>,ptr<local>(vec8<int>))". A leading "_cl_" is stripped
-/// from the function name. SPIR address space numbers in Itanium mangling
-/// (AS1..AS4) are mapped to OpenCL address space names. Returns an empty
-/// string if the name can't be handled. Exposed for testing.
-std::string getOpenCLBuiltinKey(llvm::StringRef MangledName);
+/// from the function name. \p LibTriple is the kernel library's target,
+/// which determines how address spaces are represented in the key.
+/// If \p LibraryName is true, the name is mangled for that target (it's
+/// a library function name), otherwise it is SPIR-mangled (SPIR address
+/// space numbers). Returns an empty string if the name can't be handled.
+/// Exposed for testing.
+std::string getOpenCLBuiltinKey(llvm::StringRef MangledName,
+                                llvm::StringRef LibTriple, bool LibraryName);
 
 } // namespace pocl
 

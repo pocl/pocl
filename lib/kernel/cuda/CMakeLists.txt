@@ -52,7 +52,9 @@ foreach(FILE
 endforeach()
 
 
-if(ENABLE_SPIRV)
+# without the static wrapper, the SPIR wrappers are generated
+# at link time (lib/llvmopencl/SPIRWrappers.cc)
+if(ENABLE_SPIRV AND ENABLE_STATIC_SPIR_WRAPPER)
   generate_cuda_spir_wrapper(SPIR_WRAPPER_FILE)
   list(APPEND KERNEL_SOURCES "${SPIR_WRAPPER_FILE}")
 endif()
