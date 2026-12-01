@@ -442,8 +442,16 @@ process_command_ndrange_properties (
 
   cl_uint num_properties = 0;
   const cl_command_properties_khr *key = NULL;
+  /* Reject unknown keys before stepping over their values: the list may end
+   * right after an invalid key without a value or terminator. */
   for (key = properties; *key != 0; key += 2)
-    num_properties += 1;
+    {
+      POCL_RETURN_ERROR_ON (
+        (*key != CL_MUTABLE_DISPATCH_ASSERTS_KHR
+         && *key != CL_MUTABLE_DISPATCH_UPDATABLE_FIELDS_KHR),
+        CL_INVALID_VALUE, "Unknown property in cl_command_properties_khr\n");
+      num_properties += 1;
+    }
   POCL_RETURN_ERROR_ON ((num_properties == 0), CL_INVALID_VALUE,
                         "Properties != NULL, but zero properties in array\n");
   unsigned i = 0;

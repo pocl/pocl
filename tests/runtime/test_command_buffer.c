@@ -107,6 +107,25 @@ main (int _argc, char **_argv)
       = ext.clCreateCommandBufferKHR (1, &command_queue, NULL, &error);
   CHECK_CL_ERROR (error);
 
+  /* An unknown property key must be rejected without reading past it: these
+   * one-element lists have neither a value nor a terminator, and reading
+   * beyond them trips AddressSanitizer. */
+  {
+    cl_command_buffer_properties_khr bad_cmdbuf_props[1]
+        = { ~(cl_command_buffer_properties_khr)0 };
+    cl_command_buffer_khr bad_cmdbuf = ext.clCreateCommandBufferKHR (
+        1, &command_queue, bad_cmdbuf_props, &error);
+    TEST_ASSERT (error == CL_INVALID_VALUE);
+    TEST_ASSERT (bad_cmdbuf == NULL);
+
+    cl_command_properties_khr bad_cmd_props[1]
+        = { ~(cl_command_properties_khr)0 };
+    error = ext.clCommandNDRangeKernelKHR (
+        command_buffer, NULL, bad_cmd_props, kernel, 1, NULL, &tile_elements,
+        NULL, 0, NULL, NULL, NULL);
+    TEST_ASSERT (error == CL_INVALID_VALUE);
+  }
+
   cl_mem buffer_src1
       = clCreateBuffer (context, CL_MEM_READ_ONLY, frame_size, NULL, &error);
   CHECK_CL_ERROR (error);

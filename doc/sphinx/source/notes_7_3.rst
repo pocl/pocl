@@ -61,6 +61,9 @@ Runtime fixes & features
   `cl_khr_command_buffer_mutable_dispatch` still is not.
 * The Level Zero driver now advertises `cl_khr_command_buffer` in conformance
   builds too, and reports its supported command-buffer queue properties.
+* `clCreateCommandBufferKHR` and `clCommandNDRangeKernelKHR` now reject an
+  unknown property before reading its value, instead of reading past the end
+  of a properties list that stops at the invalid key.
 
 ===========================
 Driver-specific features
