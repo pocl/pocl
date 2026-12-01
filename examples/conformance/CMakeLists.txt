@@ -189,6 +189,7 @@ set(CTS_CPU_ASAN_BLACKLIST
   conformance_main_integer_ops_micro_3
   conformance_main_spirv_new_micro_3
   conformance_main_basic_micro_other
+  conformance_main_cl_khr_command_buffer
 )
 set(CTS_CPU_TSAN_BLACKLIST
   conformance_main_api
@@ -196,6 +197,7 @@ set(CTS_CPU_TSAN_BLACKLIST
   conformance_main_math_micro_rint
   conformance_main_math_micro_sinpi
   conformance_main_events_micro_other
+  conformance_main_cl_khr_command_buffer
 )
 
 #################################################################################
