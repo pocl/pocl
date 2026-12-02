@@ -175,9 +175,14 @@ typedef struct pocl_binary_s
   while(0)
 
 #define BUFFER_READ(elem, type)                   \
-  memcpy (&elem, buffer, sizeof (type));          \
-  elem = (type) FROM_LE ( (type) elem);           \
-  buffer += sizeof (type)
+  do                                              \
+    {                                             \
+      type b_r_tmp;                               \
+      memcpy (&b_r_tmp, buffer, sizeof (type));   \
+      elem = (type) FROM_LE (b_r_tmp);            \
+      buffer += sizeof (type);                    \
+    }                                             \
+  while(0)
 
 #define BUFFER_STORE_STR2(elem, len)              \
   do {                                            \
