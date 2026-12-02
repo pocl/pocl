@@ -640,6 +640,8 @@ pocl_remote_init (unsigned j, cl_device_id device, const char *parameters)
       device->device_usm_capabs = device->host_usm_capabs
         = device->single_shared_usm_capabs
         = CL_UNIFIED_SHARED_MEMORY_ACCESS_INTEL;
+      /* Host and shared USM allocations are backed by the remote SVM pool. */
+      device->host_usm_not_host_coherent = CL_TRUE;
 
       /* The CG SVM support can be used for "pinned buffers" as well and
          USM. */
