@@ -1013,6 +1013,9 @@ int SharedCLContext::getDeviceInfo(uint32_t device_id, DeviceInfo_t &i,
       "cl_nv_device_attribute_query",
       // pinned buffers are supported only if CG SVM can be enabled
       "cl_ext_buffer_device_address",
+      // command buffers are built here when finalized, so mutable command
+      // updates made on the client would not reach them
+      "cl_khr_command_buffer_mutable_dispatch",
   };
 
   // Device query extensions which are supported if the target supports them and
@@ -1038,6 +1041,9 @@ int SharedCLContext::getDeviceInfo(uint32_t device_id, DeviceInfo_t &i,
     if (extName == "cl_khr_command_buffer") {
       i.cmdbuf_capabilities =
           clientDevice.getInfo<CL_DEVICE_COMMAND_BUFFER_CAPABILITIES_KHR>();
+      // part of cl_khr_command_buffer_mutable_dispatch, filtered out above
+      i.cmdbuf_capabilities &=
+          ~CL_COMMAND_BUFFER_CAPABILITY_SIMULTANEOUS_USE_KHR;
       i.cmdbuf_required_properties = clientDevice.getInfo<
           CL_DEVICE_COMMAND_BUFFER_REQUIRED_QUEUE_PROPERTIES_KHR>();
 #if CL_KHR_COMMAND_BUFFER_VERSION > CL_MAKE_VERSION(0, 9, 5)

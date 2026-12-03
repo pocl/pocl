@@ -121,7 +121,7 @@ with a few exceptions; these are marked Unsupported in the table.
 | cl_khr_kernel_clock | :yellow_circle: :two: :eight: | | | | |
 | cl_khr_command_buffer | :yellow_circle: :two: | :yellow_circle: :two: | | | |
 | cl_khr_command_buffer_multi_device | :yellow_circle: :two: | | | | | |
-| cl_khr_command_buffer_mutable_dispatch | :yellow_circle: :two: | | | | |
+| cl_khr_command_buffer_mutable_dispatch | :yellow_circle: :two: | | | | :red_circle: |
 | cl_khr_subgroups | :yellow_circle: :two: | :yellow_circle: :one: | :yellow_circle: :two: | | |
 | cl_khr_subgroup_ballot | :yellow_circle: :two: | :yellow_circle: :two: | | | |
 | cl_khr_subgroup_shuffle | :yellow_circle: :two: | :yellow_circle: :two: | | | |
