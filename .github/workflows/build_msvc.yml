@@ -75,6 +75,7 @@ jobs:
             llvmdev=${{ matrix.llvm_version }}
             clangdev=${{ matrix.llvm_version }}
             lld=${{ matrix.llvm_version }}
+            llvm-spirv=${{ matrix.llvm_version }}
             libxml2-devel
             khronos-opencl-icd-loader
             ninja
@@ -111,7 +112,7 @@ jobs:
           copy %DEPS_DIR%\lib\zstd.lib %DEPS_DIR%\lib\zstd.dll.lib
 
           if ${{ matrix.config == 'nsis' }}==false (
-            set "EXTRA_FLAGS="
+            set "EXTRA_FLAGS=-DLLC_HOST_CPU=haswell"
           ) else (
             set "EXTRA_FLAGS=-DENABLE_LOADABLE_DRIVERS=0 -DENABLE_EXAMPLES=0 -DENABLE_TESTS=0 -DENABLE_CONFORMANCE=1 -DENABLE_RELOCATION=1 -DKERNELLIB_HOST_CPU_VARIANTS=distro -DENABLE_POCL_BUILDING=0"
           )
@@ -122,7 +123,7 @@ jobs:
               -DENABLE_ICD=${{ matrix.enable_icd }} ^
               -DENABLE_LLVM=ON ^
               -DENABLE_LOADABLE_DRIVERS=${{ matrix.shared_libs }} ^
-              -DSTATIC_LLVM=ON ^
+              -DSTATIC_LLVM=ON -DENABLE_SPIRV=ON ^
               -DENABLE_TESTS=${{ matrix.shared_libs }} ^
               -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL ^
               -DBUILD_SHARED_LIBS=${{ matrix.shared_libs }} ^

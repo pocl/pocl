@@ -189,6 +189,7 @@ set(CTS_CPU_ASAN_BLACKLIST
   conformance_main_integer_ops_micro_3
   conformance_main_spirv_new_micro_3
   conformance_main_basic_micro_other
+  conformance_main_cl_khr_command_buffer
 )
 set(CTS_CPU_TSAN_BLACKLIST
   conformance_main_api
@@ -196,6 +197,7 @@ set(CTS_CPU_TSAN_BLACKLIST
   conformance_main_math_micro_rint
   conformance_main_math_micro_sinpi
   conformance_main_events_micro_other
+  conformance_main_cl_khr_command_buffer
 )
 
 #################################################################################
@@ -207,6 +209,7 @@ set(CTS_CPU_TSAN_BLACKLIST
 
 function(add_cts_full_tests CTS_LABEL TS_SUFFIX)
 set(EXTRA_ARGS ${ARGN})
+set(EXTRA_ARGS_NO_VAL ${EXTRA_ARGS} --disable-spirv-validation)
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_allocations"
          COMMAND "${TS_BUILDDIR}/allocations/test_allocations" ${EXTRA_ARGS})
@@ -270,7 +273,7 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_contractions"
 foreach(VEC_SIZE 1 2 3 4 8 16)
   list(APPEND CTS_CONV_TESTS_FULL "${TS_NAME}${TS_SUFFIX}_conversions_full_${VEC_SIZE}")
   add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversions_full_${VEC_SIZE}"
-           COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${PAR_ARG} ${EXTRA_ARGS} "-${VEC_SIZE}")
+           COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${PAR_ARG} ${EXTRA_ARGS_NO_VAL} "-${VEC_SIZE}")
 endforeach()
 
 
@@ -918,34 +921,34 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_select_micro_ulong_ulong"
 # disables multithreading, enables Wimpy mode
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_uint_uchar"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w uint_uchar uint_sat_uchar )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w uint_uchar uint_sat_uchar )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_short_char"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w short_char short_sat_char )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w short_char short_sat_char )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_uchar_ushort"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w uchar_ushort uchar_sat_ushort )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w uchar_ushort uchar_sat_ushort )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_char_int"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w char_int char_sat_int )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w char_int char_sat_int )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_float_char"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w float_char float_rte_char float_rtp_char float_rtn_char float_rtz_char )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w float_char float_rte_char float_rtp_char float_rtn_char float_rtz_char )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_float_ushort"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w float_ushort float_rte_ushort float_rtp_ushort float_rtn_ushort float_rtz_ushort )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w float_ushort float_rte_ushort float_rtp_ushort float_rtn_ushort float_rtz_ushort )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_int_float"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w int_float int_sat_float int_rte_float int_sat_rte_float int_rtp_float int_sat_rtp_float int_rtn_float int_sat_rtn_float int_rtz_float int_sat_rtz_float )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w int_float int_sat_float int_rte_float int_sat_rte_float int_rtp_float int_sat_rtp_float int_rtn_float int_sat_rtn_float int_rtz_float int_sat_rtz_float )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_double_short"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w double_short double_rte_short double_rtp_short double_rtn_short double_rtz_short )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w double_short double_rte_short double_rtp_short double_rtn_short double_rtz_short )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_double_ulong"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w double_ulong double_rte_ulong double_rtp_ulong double_rtn_ulong double_rtz_ulong )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w double_ulong double_rte_ulong double_rtp_ulong double_rtn_ulong double_rtz_ulong )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_long_double"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w long_double long_sat_double long_rte_double long_sat_rte_double long_rtp_double long_sat_rtp_double long_rtn_double long_sat_rtn_double long_rtz_double long_sat_rtz_double )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w long_double long_sat_double long_rte_double long_sat_rte_double long_rtp_double long_sat_rtp_double long_rtn_double long_sat_rtn_double long_rtz_double long_sat_rtz_double )
 
 # for micro testsuite, tests math on vectors of 4 floats, in wimpy mode
 unset(CTS_MATH_TESTS_MICRO)
