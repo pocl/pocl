@@ -44,7 +44,9 @@ IGNORE_COMPILER_WARNING("-Wunused-parameter")
 #include <llvm/PassInfo.h>
 #include <llvm/PassRegistry.h>
 #include <llvm/Support/CommandLine.h>
+#include <llvm/Support/FileSystem.h>
 #include <llvm/Support/SourceMgr.h>
+#include <llvm/Support/raw_ostream.h>
 #include <llvm/Linker/Linker.h>
 #if LLVM_MAJOR >= 18
 #include <llvm/Support/CodeGen.h>
@@ -64,6 +66,7 @@ IGNORE_COMPILER_WARNING("-Wunused-parameter")
 #endif
 
 #include "LLVMUtils.h"
+#include "WholeFunctionVectorization.h"
 POP_COMPILER_DIAGS
 
 #include "common.h"
@@ -537,10 +540,7 @@ static void addStage2PassesToPipeline(cl_device_id Dev,
 
     // NEW PM requires WIH & VUA analyses here,
     // but they should not be invalidated by previous passes
-    if (!pocl_get_bool_option("POCL_ENABLE_WFV", false)) {
-      addPass(Passes, "implicit-loop-barriers", PassType::Loop);
-    }
-
+    addPass(Passes, "implicit-loop-barriers", PassType::Loop);
 
     // implicit-cond-barriers handles barriers inside conditional
     // basic blocks (basically if...elses). It tries to minimize the
@@ -601,10 +601,6 @@ static void addStage2PassesToPipeline(cl_device_id Dev,
   // be to add hidden context struct parameters to the builtins that need the
   // context data and fix the calls early.
   if (Dev->run_workgroup_pass) {
-    if (pocl_get_bool_option("POCL_ENABLE_WFV", false)) {
-      addPass(Passes, "whole-function-vectorization");
-      addPass(Passes, "adce");
-    }
     addPass(Passes, "workgroup", PassType::Module);
     addPass(Passes, "always-inline", PassType::Module);
   }
@@ -632,6 +628,27 @@ static void addStage2PassesToPipeline(cl_device_id Dev,
   // addPass(Passes, "remove-barriers");
 }
 
+static void
+addWFVStage2PassesToPipeline(std::vector<std::string> &Passes) {
+  addPass(Passes, "simplifycfg");
+  addPass(Passes, "loop-simplify");
+  addPass(Passes, "unreachables-to-returns");
+
+  addPass(Passes, "lcssa");
+  addPass(Passes, "phistoallocas");
+  addPass(Passes, "isolate-regions");
+
+
+  addPass(Passes, "whole-function-vectorization");
+
+  addPass(Passes, "dot-cfg", PassType::Module);
+
+  // Materialize the launcher and lower the remaining work-item context globals.
+  addPass(Passes, "workgroup", PassType::Module);
+  addPass(Passes, "always-inline", PassType::Module);
+
+}
+
 // old PM uses a vector of strings directly; new PM requires a single string
 // vector.join(",")
 static std::string convertPassesToPipelineString(const std::vector<std::string> &Passes) {
@@ -646,14 +663,19 @@ static std::string convertPassesToPipelineString(const std::vector<std::string> 
 }
 
 static bool runKernelCompilerPasses(cl_device_id Device, llvm::Module &Mod,
-                                    bool Optimize) {
+                                    bool Optimize, bool UseWFV) {
 
   TwoStagePoCLModulePassManager PM;
   std::vector<std::string> Passes1;
   addStage1PassesToPipeline(Device, Passes1);
   std::string P1 = convertPassesToPipelineString(Passes1);
   std::vector<std::string> Passes2;
-  addStage2PassesToPipeline(Device, Passes2);
+  if (UseWFV) {
+    llvm::errs() << "WFV enabled for this kernel\n";
+    addWFVStage2PassesToPipeline(Passes2);
+  } else {
+    addStage2PassesToPipeline(Device, Passes2);
+  }
   std::string P2 = convertPassesToPipelineString(Passes2);
 
   Error E = PM.build(Device, P1, Optimize ? 1 : 0, 0, P2, Optimize ? 3 : 0, 0);
@@ -664,6 +686,24 @@ static bool runKernelCompilerPasses(cl_device_id Device, llvm::Module &Mod,
   }
 
   PM.run(Mod);
+
+  // Give each work-group compilation its own final IR dump.
+  SmallString<128> DumpPath;
+  int DumpFD;
+  if (std::error_code EC = sys::fs::createUniqueFile(
+          "pocl-post-passes-%%%%%%.ll", DumpFD, DumpPath)) {
+    POCL_MSG_ERR("Failed to create post-pass LLVM IR dump: %s\n",
+                 EC.message().c_str());
+  } else {
+    raw_fd_ostream Dump(DumpFD, true);
+    Mod.print(Dump, nullptr);
+    Dump.close();
+    if (Dump.has_error()) {
+      POCL_MSG_ERR("Failed to write post-pass LLVM IR to %s: %s\n",
+                   DumpPath.c_str(), Dump.error().message().c_str());
+      Dump.clear_error();
+    }
+  }
   return true;
 }
 
@@ -906,6 +946,14 @@ static int pocl_llvm_run_pocl_passes(llvm::Module *Bitcode,
   setModuleIntMetadata(Bitcode, "WGLocalSizeX", WGLocalSizeX);
   setModuleIntMetadata(Bitcode, "WGLocalSizeY", WGLocalSizeY);
   setModuleIntMetadata(Bitcode, "WGLocalSizeZ", WGLocalSizeZ);
+  if (Specialize) {
+    setModuleIntMetadata(Bitcode, "WGGlobalSizeX",
+                         WGLocalSizeX * RunCommand->pc.num_groups[0]);
+    setModuleIntMetadata(Bitcode, "WGGlobalSizeY",
+                         WGLocalSizeY * RunCommand->pc.num_groups[1]);
+    setModuleIntMetadata(Bitcode, "WGGlobalSizeZ",
+                         WGLocalSizeZ * RunCommand->pc.num_groups[2]);
+  }
   setModuleBoolMetadata(Bitcode, "WGDynamicLocalSize", WGDynamicLocalSize);
   setModuleBoolMetadata(Bitcode, "WGAssumeZeroGlobalOffset",
                         WGAssumeZeroGlobalOffset);
@@ -941,7 +989,22 @@ static int pocl_llvm_run_pocl_passes(llvm::Module *Bitcode,
   llvm::TimePassesIsEnabled = true;
 #endif
   POCL_MEASURE_START(llvm_workgroup_ir_func_gen);
-  runKernelCompilerPasses(Device, *Bitcode, Optimize);
+  const bool UseWFV = pocl_can_use_wfv(Device, RunCommand, Specialize);
+  if (!UseWFV && pocl_get_bool_option("POCL_ENABLE_WFV", false)) {
+    llvm::errs() << "WFV skipped; using regular Stage 2 (";
+    if (Specialize) {
+      llvm::errs() << "global size "
+                   << WGLocalSizeX * RunCommand->pc.num_groups[0] << " x "
+                   << WGLocalSizeY * RunCommand->pc.num_groups[1] << " x "
+                   << WGLocalSizeZ * RunCommand->pc.num_groups[2]
+                   << ", local size " << WGLocalSizeX << " x " << WGLocalSizeY
+                   << " x " << WGLocalSizeZ;
+    } else {
+      llvm::errs() << "generic compilation";
+    }
+    llvm::errs() << ")\n";
+  }
+  runKernelCompilerPasses(Device, *Bitcode, Optimize, UseWFV);
   POCL_MEASURE_FINISH(llvm_workgroup_ir_func_gen);
 #ifdef DUMP_LLVM_PASS_TIMINGS
   llvm::reportAndResetTimings();

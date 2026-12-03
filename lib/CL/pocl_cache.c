@@ -168,6 +168,7 @@ pocl_hash_clipped_name (const char *str, char *new_str)
    - if the global offset is zero (in all dimensions) or not
    - if the grid size in any dimension is smaller than a device
    specified limit ("smallgrid" specialization)
+   - whether the launch uses whole-function vectorization
 */
 void
 pocl_cache_kernel_cachedir_path (char *kernel_cachedir_path,
@@ -185,7 +186,7 @@ pocl_cache_kernel_cachedir_path (char *kernel_cachedir_path,
   pocl_hash_clipped_name (kernel->name, &kernel_dir_name[0]);
 
   bytes_written = snprintf (
-      tempstring, POCL_MAX_PATHNAME_LENGTH, "/%s/%zu-%zu-%zu%s%s%s",
+      tempstring, POCL_MAX_PATHNAME_LENGTH, "/%s/%zu-%zu-%zu%s%s%s%s",
       kernel_dir_name, !specialized ? 0 : run_cmd->pc.local_size[0],
       !specialized ? 0 : run_cmd->pc.local_size[1],
       !specialized ? 0 : run_cmd->pc.local_size[2],
@@ -198,6 +199,8 @@ pocl_cache_kernel_cachedir_path (char *kernel_cachedir_path,
               && max_grid_width < dev->grid_width_specialization_limit
           ? "-smallgrid"
           : "",
+      /* Version the WFV path to bypass binaries built without a launcher. */
+      pocl_can_use_wfv (dev, run_cmd, specialized) ? "-wfv-v2" : "",
       append_str);
   assert (bytes_written > 0 && bytes_written < POCL_MAX_PATHNAME_LENGTH);
 

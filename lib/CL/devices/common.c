@@ -932,6 +932,26 @@ pocl_cmd_max_grid_dim_width (_cl_command_run *cmd)
 }
 
 
+/* Keep code generation and both work-group cache keys in agreement. */
+int
+pocl_can_use_wfv (cl_device_id device, const _cl_command_run *cmd,
+                  int specialize)
+{
+  if (!specialize || !cmd || device->spmd || !device->run_workgroup_pass
+      || !pocl_get_bool_option ("POCL_ENABLE_WFV", 0))
+    return 0;
+
+  const size_t required[3] = { POCL_WFV_GANG_SIZE, 1, 1 };
+  for (unsigned i = 0; i < 3; ++i)
+    {
+      const size_t local = cmd->pc.local_size[i];
+      const size_t global = local * cmd->pc.num_groups[i];
+      if (global != required[i] || local != required[i])
+        return 0;
+    }
+  return 1;
+}
+
 /* CPU driver stuff */
 
 typedef struct pocl_dlhandle_cache_item pocl_dlhandle_cache_item;
@@ -945,6 +965,7 @@ struct pocl_dlhandle_cache_item
   /* If global offset must be zero for this WG function version. */
   int goffs_zero;
   int specialize;
+  int use_wfv;
   /* Maximum grid dimension this WG function works with. */
   size_t max_grid_dim_width;
 
@@ -1119,7 +1140,7 @@ pocl_check_kernel_disk_cache (char *module_fn,
    and return it. Otherwise return NULL. The caller should hold
    pocl_dlhandle_lock. */
 static pocl_dlhandle_cache_item *
-fetch_dlhandle_cache_item (_cl_command_run *run_cmd, int specialize)
+fetch_dlhandle_cache_item (_cl_command_run *run_cmd, int specialize, int use_wfv)
 {
   pocl_dlhandle_cache_item *ci = NULL, *tmp = NULL;
   size_t max_grid_width = pocl_cmd_max_grid_dim_width (run_cmd);
@@ -1131,6 +1152,7 @@ fetch_dlhandle_cache_item (_cl_command_run *run_cmd, int specialize)
         && (ci->local_wgs[2] == run_cmd->pc.local_size[2])
         && (max_grid_width <= ci->max_grid_dim_width)
         && (ci->specialize == specialize)
+        && (ci->use_wfv == use_wfv)
         && (ci->goffs_zero == (run_cmd->pc.global_offset[0] == 0
                 && run_cmd->pc.global_offset[1] == 0
                 && run_cmd->pc.global_offset[2] == 0)))
@@ -1174,8 +1196,9 @@ pocl_check_kernel_dlhandle_cache (_cl_command_node *command,
   if (!pocl_get_bool_option("POCL_WORK_GROUP_SPECIALIZATION", 1))
     specialize = 0;
 
+  const int use_wfv = pocl_can_use_wfv (command->device, run_cmd, specialize);
   POCL_LOCK (pocl_dlhandle_lock);
-  ci = fetch_dlhandle_cache_item (run_cmd, specialize);
+  ci = fetch_dlhandle_cache_item (run_cmd, specialize, use_wfv);
   if (ci != NULL)
     {
       if (retain) ++ci->ref_count;
@@ -1191,6 +1214,7 @@ pocl_check_kernel_dlhandle_cache (_cl_command_node *command,
   ci->local_wgs[2] = run_cmd->pc.local_size[2];
   ci->ref_count = retain ? 1 : 0;
   ci->specialize = specialize;
+  ci->use_wfv = use_wfv;
   ci->goffs_zero = run_cmd->pc.global_offset[0] == 0
                    && run_cmd->pc.global_offset[1] == 0
                    && run_cmd->pc.global_offset[2] == 0;

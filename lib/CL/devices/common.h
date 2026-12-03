@@ -89,6 +89,11 @@ int pocl_check_kernel_disk_cache (char *module_fn,
 POCL_EXPORT
 size_t pocl_cmd_max_grid_dim_width (_cl_command_run *cmd);
 
+#define POCL_WFV_GANG_SIZE 8
+
+int pocl_can_use_wfv (cl_device_id device, const _cl_command_run *cmd,
+                      int specialize);
+
 POCL_EXPORT
 void *pocl_check_kernel_dlhandle_cache (_cl_command_node *command,
                                         int retain,
