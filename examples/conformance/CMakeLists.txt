@@ -193,7 +193,6 @@ set(CTS_CPU_ASAN_BLACKLIST
 )
 set(CTS_CPU_TSAN_BLACKLIST
   conformance_main_api
-  conformance_main_api_micro_ocl_30
   conformance_main_math_micro_rint
   conformance_main_math_micro_sinpi
   conformance_main_events_micro_other
@@ -429,37 +428,6 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_cl_ext_buffer_device_address"
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_cl_khr_kernel_clock"
          COMMAND "${TS_BUILDDIR}/extensions/cl_khr_kernel_clock/test_cl_khr_kernel_clock" ${EXTRA_ARGS})
 
-set(OCL_30_TESTS_FULL
-    "${TS_NAME}${TS_SUFFIX}_api"
-    "${TS_NAME}${TS_SUFFIX}_basic"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics"
-    "${TS_NAME}${TS_SUFFIX}_device_execution"
-    "${TS_NAME}${TS_SUFFIX}_device_timer"
-    "${TS_NAME}${TS_SUFFIX}_generic_AS"
-    "${TS_NAME}${TS_SUFFIX}_integer_ops"
-    "${TS_NAME}${TS_SUFFIX}_non_uniform_work_group"
-    "${TS_NAME}${TS_SUFFIX}_pipes"
-    "${TS_NAME}${TS_SUFFIX}_select"
-    "${TS_NAME}${TS_SUFFIX}_select"
-    "${TS_NAME}${TS_SUFFIX}_subgroups"
-    "${TS_NAME}${TS_SUFFIX}_SVM"
-    "${TS_NAME}${TS_SUFFIX}_workgroup"
-    "${TS_NAME}${TS_SUFFIX}_cl_ext_cxx"
-    "${TS_NAME}${TS_SUFFIX}_cl_khr_command_buffer"
-    "${TS_NAME}${TS_SUFFIX}_cl_khr_command_buffer_mutable"
-    "${TS_NAME}${TS_SUFFIX}_cl_khr_semaphore"
-)
-
-if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
-  list(APPEND OCL_30_TESTS_FULL
-    "${TS_NAME}${TS_SUFFIX}_spirv_new")
-endif()
-
-if(ENABLE_LEVEL0)
-  list(APPEND OCL_30_TESTS_FULL
-    "${TS_NAME}${TS_SUFFIX}_level0_api")
-endif()
-
 set(CTS_FULL_LIST
     "${TS_NAME}${TS_SUFFIX}_allocations"
     "${TS_NAME}${TS_SUFFIX}_api"
@@ -503,9 +471,37 @@ set(CTS_FULL_LIST
     "${TS_NAME}${TS_SUFFIX}_select"
     "${TS_NAME}${TS_SUFFIX}_thread_dimensions"
     "${TS_NAME}${TS_SUFFIX}_vectors"
+    "${TS_NAME}${TS_SUFFIX}_api"
+    "${TS_NAME}${TS_SUFFIX}_basic"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics"
+    "${TS_NAME}${TS_SUFFIX}_device_execution"
+    "${TS_NAME}${TS_SUFFIX}_device_timer"
+    "${TS_NAME}${TS_SUFFIX}_generic_AS"
+    "${TS_NAME}${TS_SUFFIX}_integer_ops"
+    "${TS_NAME}${TS_SUFFIX}_non_uniform_work_group"
+    "${TS_NAME}${TS_SUFFIX}_pipes"
+    "${TS_NAME}${TS_SUFFIX}_select"
+    "${TS_NAME}${TS_SUFFIX}_select"
+    "${TS_NAME}${TS_SUFFIX}_subgroups"
+    "${TS_NAME}${TS_SUFFIX}_SVM"
+    "${TS_NAME}${TS_SUFFIX}_workgroup"
+    "${TS_NAME}${TS_SUFFIX}_cl_ext_cxx"
+    "${TS_NAME}${TS_SUFFIX}_cl_khr_command_buffer"
+    "${TS_NAME}${TS_SUFFIX}_cl_khr_command_buffer_mutable"
+    "${TS_NAME}${TS_SUFFIX}_cl_khr_semaphore"
     ${CTS_MATH_TESTS_FULL}
     ${CTS_CONV_TESTS_FULL}
-    ${OCL_30_TESTS_FULL})
+)
+
+if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
+  list(APPEND CTS_FULL_LIST
+    "${TS_NAME}${TS_SUFFIX}_spirv_new")
+endif()
+
+if(ENABLE_LEVEL0)
+  list(APPEND CTS_FULL_LIST
+    "${TS_NAME}${TS_SUFFIX}_level0_api")
+endif()
 
 foreach(CTSTEST IN LISTS CTS_FULL_LIST)
   set_property(TEST ${CTSTEST}
@@ -524,8 +520,6 @@ foreach(CTSTEST IN LISTS CTS_FULL_LIST)
   endif()
 endforeach()
 
-set_property(TEST ${OCL_30_TESTS_FULL}
-             APPEND PROPERTY LABELS "conformance_30_only")
 endfunction()
 
 # add the full testsuite with online compilation from sources
@@ -562,36 +556,10 @@ endif()
 function(add_cts_micro_tests CTS_LABEL TS_SUFFIX)
 set(EXTRA_ARGS ${ARGN})
 
-add_test(NAME "${TS_NAME}${TS_SUFFIX}_api_micro_ocl_30"
-         COMMAND "${TS_BUILDDIR}/api/test_api" ${EXTRA_ARGS} buffer_properties_queries clone_kernel_with_different_args
-         clone_kernel_with_buf_image_kernels clone_kernel_with_exec_info clone_kernel_with_no_args clone_kernel_with_svm_ptrs
-         consistency_2d_image_from_buffer   consistency_3d_image_writes   consistency_depth_images
-         consistency_device_and_host_timer   consistency_device_enqueue   consistency_il_programs
-         consistency_memory_model   consistency_non_uniform_work_group   consistency_pipes
-         consistency_prog_ctor_dtor   consistency_progvar   consistency_read_write_images
-         consistency_subgroups   consistency_svm   context_destructor_callback  zero_sized_enqueue
-         get_command_queue_info_compatibility   get_sampler_info_compatibility  sub_group_dispatch
-         image_properties_queries   ${API_OCL_30_EXTRA_TEST}    kernel_private_memory_size
-         min_image_formats   negative_get_platform_ids   negative_get_platform_info
-         pipe_properties_queries   queue_flush_on_release   queue_hint   queue_properties
-         queue_properties_queries   retain_mem_object_set_kernel_arg)
-
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_subgroups_micro"
          COMMAND "${TS_BUILDDIR}/subgroups/test_subgroups" ${EXTRA_ARGS} sub_group_info_ext
          sub_group_info_core work_item_functions_ext  work_item_functions_core  subgroup_functions_ext
          subgroup_functions_core  barrier_functions_ext  barrier_functions_core)
-
-add_test(NAME "${TS_NAME}${TS_SUFFIX}_basic_micro_other_ocl_30"
-         COMMAND "${TS_BUILDDIR}/basic/test_basic" ${EXTRA_ARGS} async_copy_global_to_local2D
-          async_copy_global_to_local3D  async_copy_local_to_global2D async_copy_local_to_global3D
-          async_work_group_copy_fence_export_after_import_aliased_global
-          async_work_group_copy_fence_export_after_import_aliased_global_and_local
-          async_work_group_copy_fence_export_after_import_aliased_local
-          async_work_group_copy_fence_import_after_export_aliased_global
-          async_work_group_copy_fence_import_after_export_aliased_global_and_local
-          async_work_group_copy_fence_import_after_export_aliased_local wg_barrier
-          enqueued_local_size   get_linear_ids  global_linear_id  local_linear_id
-          rw_image_access_qualifier   simple_read_image_pitch   simple_write_image_pitch    vector_swizzle)
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_basic_micro_progvar"
          COMMAND "${TS_BUILDDIR}/basic/test_basic" ${EXTRA_ARGS}
@@ -626,8 +594,6 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_allocations_micro_image"
          COMMAND "${TS_BUILDDIR}/allocations/test_allocations" ${EXTRA_ARGS} image2d_read  image2d_write
          image2d_read_non_blocking  image2d_write_non_blocking)
 
-add_test(NAME "${TS_NAME}${TS_SUFFIX}_integer_ops_micro_ocl_30"
-         COMMAND "${TS_BUILDDIR}/integer_ops/test_integer_ops" ${EXTRA_ARGS}  integer_ctz integer_dot_product)
 
 # skips two tests that fail in SPIR-V mode:
 # compare_pointers
@@ -803,38 +769,6 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_events_micro_other"
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_relationals_micro"
          COMMAND "${TS_BUILDDIR}/relationals/test_relationals" ${EXTRA_ARGS} relational_any  relational_all  relational_bitselect  relational_select_signed  relational_select_unsigned  relational_isequal  relational_isnotequal  relational_isgreater  relational_isgreaterequal  relational_isless  relational_islessequal  relational_islessgreater)
 
-set(OCL_30_TESTS_MICRO
-    "${TS_NAME}${TS_SUFFIX}_api_micro_ocl_30"
-    "${TS_NAME}${TS_SUFFIX}_basic_micro_other_ocl_30"
-    "${TS_NAME}${TS_SUFFIX}_basic_micro_progvar"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_1"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_2"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_3"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_4"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_5"
-    "${TS_NAME}${TS_SUFFIX}_device_execution"
-    "${TS_NAME}${TS_SUFFIX}_device_timer"
-    "${TS_NAME}${TS_SUFFIX}_integer_ops_micro_ocl_30"
-    "${TS_NAME}${TS_SUFFIX}_non_uniform_work_group"
-    "${TS_NAME}${TS_SUFFIX}_generic_AS_micro"
-    "${TS_NAME}${TS_SUFFIX}_subgroups_micro"
-    "${TS_NAME}${TS_SUFFIX}_SVM_micro_1"
-    "${TS_NAME}${TS_SUFFIX}_SVM_micro_2"
-)
-
-if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
-  list(APPEND OCL_30_TESTS_MICRO
-    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_0"
-    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_1"
-    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_2"
-    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_3")
-endif()
-
-if(ENABLE_LEVEL0)
-  list(APPEND OCL_30_TESTS_MICRO
-    "${TS_NAME}${TS_SUFFIX}_level0_api")
-endif()
-
 set(CTS_MICRO_LIST
     "${TS_NAME}${TS_SUFFIX}_allocations_micro_buffer"
     "${TS_NAME}${TS_SUFFIX}_allocations_micro_image"
@@ -874,8 +808,6 @@ set(CTS_MICRO_LIST
     "${TS_NAME}${TS_SUFFIX}_relationals_micro"
     "${TS_NAME}${TS_SUFFIX}_thread_dimensions_micro"
     "${TS_NAME}${TS_SUFFIX}_vectors_micro"
-
-    ${OCL_30_TESTS_MICRO}
 
     ${CTS_MATH_TESTS_MICRO}
 
@@ -918,7 +850,35 @@ set(CTS_MICRO_LIST
     "${TS_NAME}${TS_SUFFIX}_select_micro_char_char"
     "${TS_NAME}${TS_SUFFIX}_select_micro_ushort_ushort"
     "${TS_NAME}${TS_SUFFIX}_select_micro_int_int"
-    "${TS_NAME}${TS_SUFFIX}_select_micro_ulong_ulong")
+    "${TS_NAME}${TS_SUFFIX}_select_micro_ulong_ulong"
+
+    "${TS_NAME}${TS_SUFFIX}_basic_micro_progvar"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_1"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_2"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_3"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_4"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_5"
+    "${TS_NAME}${TS_SUFFIX}_device_execution"
+    "${TS_NAME}${TS_SUFFIX}_device_timer"
+    "${TS_NAME}${TS_SUFFIX}_non_uniform_work_group"
+    "${TS_NAME}${TS_SUFFIX}_generic_AS_micro"
+    "${TS_NAME}${TS_SUFFIX}_subgroups_micro"
+    "${TS_NAME}${TS_SUFFIX}_SVM_micro_1"
+    "${TS_NAME}${TS_SUFFIX}_SVM_micro_2"
+)
+
+if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
+  list(APPEND CTS_MICRO_LIST
+    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_0"
+    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_1"
+    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_2"
+    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_3")
+endif()
+
+if(ENABLE_LEVEL0)
+  list(APPEND CTS_MICRO_LIST
+    "${TS_NAME}${TS_SUFFIX}_level0_api")
+endif()
 
 foreach(CTSTEST IN LISTS CTS_MICRO_LIST)
   set_property(TEST ${CTSTEST}
