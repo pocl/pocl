@@ -200,6 +200,148 @@ test_remap (struct fixture *f)
   return EXIT_SUCCESS;
 }
 
+/* Prime: the local size picked for ELEMENTS work-items does not divide it. */
+#define UPDATED_ELEMENTS 61
+
+static int
+test_update (struct fixture *f)
+{
+  cl_command_buffer_khr command_buffer = create_mutable_command_buffer (f);
+  TEST_ASSERT (command_buffer != NULL);
+  cl_command_properties_khr props[]
+    = { CL_MUTABLE_DISPATCH_UPDATABLE_FIELDS_KHR,
+        CL_MUTABLE_DISPATCH_GLOBAL_SIZE_KHR, 0 };
+  cl_mutable_command_khr command;
+  CHECK_CL_ERROR (record (f, command_buffer, props, ELEMENTS, NULL, &command));
+  CHECK_CL_ERROR (f->ext.clFinalizeCommandBufferKHR (command_buffer));
+
+  /* The global offset is not updatable: the whole call fails, and the valid
+     global size update is not applied either. */
+  const size_t updated_global = UPDATED_ELEMENTS;
+  const size_t offset = 1;
+  cl_mutable_dispatch_config_khr size_config = { 0 };
+  size_config.command = command;
+  size_config.global_work_size = &updated_global;
+  cl_mutable_dispatch_config_khr offset_config = { 0 };
+  offset_config.command = command;
+  offset_config.global_work_offset = &offset;
+  cl_command_buffer_update_type_khr types[]
+    = { CL_STRUCTURE_TYPE_MUTABLE_DISPATCH_CONFIG_KHR,
+        CL_STRUCTURE_TYPE_MUTABLE_DISPATCH_CONFIG_KHR };
+  const void *configs[] = { &size_config, &offset_config };
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 2, types, configs)
+    == CL_INVALID_OPERATION);
+
+  size_t ret_global = 0;
+  CHECK_CL_ERROR (f->ext.clGetMutableCommandInfoKHR (
+    command, CL_MUTABLE_DISPATCH_GLOBAL_WORK_SIZE_KHR, sizeof (ret_global),
+    &ret_global, NULL));
+  TEST_ASSERT (ret_global == ELEMENTS);
+
+  /* The local size was picked by the implementation, so it is picked again
+     for the new global size. */
+  CHECK_CL_ERROR (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, types, configs));
+  CHECK_CL_ERROR (f->ext.clGetMutableCommandInfoKHR (
+    command, CL_MUTABLE_DISPATCH_GLOBAL_WORK_SIZE_KHR, sizeof (ret_global),
+    &ret_global, NULL));
+  TEST_ASSERT (ret_global == UPDATED_ELEMENTS);
+  if (run_and_check (f, command_buffer, UPDATED_ELEMENTS))
+    return EXIT_FAILURE;
+
+  CHECK_CL_ERROR (f->ext.clReleaseCommandBufferKHR (command_buffer));
+  return EXIT_SUCCESS;
+}
+
+static int
+test_update_errors (struct fixture *f)
+{
+  cl_command_buffer_khr command_buffer = create_mutable_command_buffer (f);
+  TEST_ASSERT (command_buffer != NULL);
+  cl_command_buffer_khr other_buffer = create_mutable_command_buffer (f);
+  TEST_ASSERT (other_buffer != NULL);
+  cl_mutable_command_khr command, other_command;
+  CHECK_CL_ERROR (record (f, command_buffer, NULL, ELEMENTS, NULL, &command));
+  CHECK_CL_ERROR (
+    record (f, other_buffer, NULL, ELEMENTS, NULL, &other_command));
+  CHECK_CL_ERROR (f->ext.clFinalizeCommandBufferKHR (command_buffer));
+  CHECK_CL_ERROR (f->ext.clFinalizeCommandBufferKHR (other_buffer));
+
+  cl_mutable_dispatch_config_khr config = { 0 };
+  config.command = command;
+  cl_command_buffer_update_type_khr type
+    = CL_STRUCTURE_TYPE_MUTABLE_DISPATCH_CONFIG_KHR;
+  const void *configs[] = { &config };
+
+  /* The arrays must be NULL exactly when their count is zero. */
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, NULL, configs)
+    == CL_INVALID_VALUE);
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &type, NULL)
+    == CL_INVALID_VALUE);
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 0, &type, NULL)
+    == CL_INVALID_VALUE);
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 0, NULL, configs)
+    == CL_INVALID_VALUE);
+
+  cl_command_buffer_update_type_khr bad_type
+    = ~(cl_command_buffer_update_type_khr)0;
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &bad_type, configs)
+    == CL_INVALID_VALUE);
+
+  /* The command must be one of this command buffer. */
+  config.command = NULL;
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &type, configs)
+    == CL_INVALID_MUTABLE_COMMAND_KHR);
+  config.command = other_command;
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &type, configs)
+    == CL_INVALID_MUTABLE_COMMAND_KHR);
+  config.command = command;
+
+  /* The number of dimensions cannot change. */
+  config.work_dim = 2;
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &type, configs)
+    == CL_INVALID_OPERATION);
+  config.work_dim = 0;
+
+  /* Lists must be NULL exactly when their count is zero. */
+  cl_mutable_dispatch_arg_khr arg = { 0 };
+  cl_mutable_dispatch_exec_info_khr exec_info = { 0 };
+  config.arg_list = &arg;
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &type, configs)
+    == CL_INVALID_VALUE);
+  config.arg_list = NULL;
+  config.arg_svm_list = &arg;
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &type, configs)
+    == CL_INVALID_VALUE);
+  config.arg_svm_list = NULL;
+  config.exec_info_list = &exec_info;
+  TEST_ASSERT (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &type, configs)
+    == CL_INVALID_VALUE);
+  config.exec_info_list = NULL;
+
+  /* None of the failed calls changed the command. */
+  CHECK_CL_ERROR (
+    f->ext.clUpdateMutableCommandsKHR (command_buffer, 1, &type, configs));
+  if (run_and_check (f, command_buffer, ELEMENTS))
+    return EXIT_FAILURE;
+
+  CHECK_CL_ERROR (f->ext.clReleaseCommandBufferKHR (other_buffer));
+  CHECK_CL_ERROR (f->ext.clReleaseCommandBufferKHR (command_buffer));
+  return EXIT_SUCCESS;
+}
+
 int
 main (int _argc, char **_argv)
 {
@@ -249,6 +391,9 @@ main (int _argc, char **_argv)
 
   if (test_properties_query (&f) || test_recording_errors (&f)
       || test_remap (&f))
+    return EXIT_FAILURE;
+
+  if (test_update (&f) || test_update_errors (&f))
     return EXIT_FAILURE;
 
   CHECK_CL_ERROR (clReleaseCommandQueue (f.queue));

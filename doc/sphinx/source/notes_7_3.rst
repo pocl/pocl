@@ -68,6 +68,14 @@ Runtime fixes & features
   `CL_COMMAND_BUFFER_CAPABILITY_SIMULTANEOUS_USE_KHR` command-buffer capability
   for remote devices, which forwarded them from the server's device but did
   not support them.
+* `clUpdateMutableCommandsKHR` now applies all of its updates or none of
+  them, returns `CL_INVALID_OPERATION` for fields that were not made
+  updatable when the command was recorded or for a different `work_dim`,
+  and picks a new local size when the global size of a command recorded
+  without one changes. `CL_MUTABLE_COMMAND_PROPERTIES_ARRAY_KHR` returns the
+  properties of the command instead of those of its command buffer, and
+  `clRemapCommandBufferKHR` no longer fails on mutable command buffers with
+  ND-range commands.
 
 ===========================
 Driver-specific features
