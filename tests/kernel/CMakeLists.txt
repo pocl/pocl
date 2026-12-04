@@ -100,6 +100,9 @@ add_test_pocl(NAME "kernel/test_ilogb"
 add_test_pocl(NAME "kernel/test_ldexp"
               COMMAND "kernel" "test_ldexp")
 
+add_test_pocl(NAME "kernel/test_exp"
+              COMMAND "kernel" "test_exp")
+
 add_test_pocl(NAME "kernel/test_isnan"
               COMMAND "kernel" "test_isnan")
 
@@ -165,7 +168,8 @@ foreach(VARIANT ${VARIANTS})
     "kernel/test_fmin_fmax_fma_${VARIANT}" "kernel/test_local_struct_array_${VARIANT}"
     "kernel/test_convert_sat_regression_${VARIANT}"   "kernel/test_fabs_${VARIANT}"
     "kernel/test_rotate_${VARIANT}" "kernel/test_copy_signbit_${VARIANT}" "kernel/test_ilogb_${VARIANT}"
-    "kernel/test_ldexp_${VARIANT}" "kernel/test_isnan_${VARIANT}" "kernel/test_short16_${VARIANT}"
+    "kernel/test_ldexp_${VARIANT}" "kernel/test_exp_${VARIANT}"
+    "kernel/test_isnan_${VARIANT}" "kernel/test_short16_${VARIANT}"
     "kernel/test_frexp_modf_${VARIANT}" "kernel/test_fp16_math_builtins_${VARIANT}"
     "kernel/test_dot_${VARIANT}" ${ENABLE_CPU_TESTS}
     PROPERTIES

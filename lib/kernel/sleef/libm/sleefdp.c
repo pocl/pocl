@@ -1339,7 +1339,7 @@ EXPORT CONST double xexp(double d) {
   u = s * s * u + s + 1;
   u = ldexp2k(u, q);
 
-  if (d > 709.78271114955742909217217426) u = SLEEF_INFINITY;
+  if (d > 709.782712893383996732223) u = SLEEF_INFINITY; // log(DBL_MAX)
   if (d < -1000) u = 0;
 
   return u;
