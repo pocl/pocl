@@ -133,6 +133,8 @@ POname (clUpdateMutableCommandsKHR) (
     = calloc (num_configs, sizeof (pocl_ndrange_update));
   POCL_RETURN_ERROR_COND ((updates == NULL), CL_OUT_OF_HOST_MEMORY);
 
+  /* Enqueues copy the commands under the same lock. */
+  POCL_LOCK (command_buffer->mutex);
   for (cl_uint i = 0; i < num_configs; ++i)
     {
       errcode = pocl_check_dispatch_config (command_buffer, config_types[i],
@@ -155,6 +157,7 @@ POname (clUpdateMutableCommandsKHR) (
     }
 
 ERROR:
+  POCL_UNLOCK (command_buffer->mutex);
   free (updates);
   return errcode;
 }

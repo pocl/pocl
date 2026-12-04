@@ -53,6 +53,10 @@ POname (clGetMutableCommandInfoKHR) (cl_mutable_command_khr command,
   cl_command_buffer_khr cmd_buffer = node->cmd_buffer;
   POCL_RETURN_ERROR_COND ((!IS_CL_OBJECT_VALID (cmd_buffer)),
                           CL_INVALID_MUTABLE_COMMAND_KHR);
+  /* Copied under the lock clUpdateMutableCommandsKHR holds. */
+  POCL_LOCK (cmd_buffer->mutex);
+  struct pocl_context pc = node->command.run.pc;
+  POCL_UNLOCK (cmd_buffer->mutex);
   /* All queues must have the same OpenCL context */
   //  cl_context ref_ctx = cmd_buffer->queues[0]->context;
   const cl_command_queue *queues = cmd_buffer->queues;
@@ -91,27 +95,25 @@ POname (clGetMutableCommandInfoKHR) (cl_mutable_command_khr command,
       break;
     case CL_MUTABLE_DISPATCH_DIMENSIONS_KHR:
       PARAM_SIZE (sizeof (cl_uint));
-      PARAM_VALUE (&node->command.run.pc.work_dim, sizeof (cl_uint));
+      PARAM_VALUE (&pc.work_dim, sizeof (cl_uint));
       break;
     case CL_MUTABLE_DISPATCH_GLOBAL_WORK_OFFSET_KHR:
-      PARAM_SIZE (sizeof (size_t) * node->command.run.pc.work_dim);
-      PARAM_VALUE (&node->command.run.pc.global_offset,
-                   sizeof (size_t) * node->command.run.pc.work_dim);
+      PARAM_SIZE (sizeof (size_t) * pc.work_dim);
+      PARAM_VALUE (&pc.global_offset, sizeof (size_t) * pc.work_dim);
       break;
     case CL_MUTABLE_DISPATCH_GLOBAL_WORK_SIZE_KHR:
-      PARAM_SIZE (sizeof (size_t) * node->command.run.pc.work_dim);
-      size_t *NG = node->command.run.pc.num_groups;
-      size_t *LS = node->command.run.pc.local_size;
+      PARAM_SIZE (sizeof (size_t) * pc.work_dim);
+      size_t *NG = pc.num_groups;
+      size_t *LS = pc.local_size;
       assert (LS[0]);
       size_t Res[] = { (NG[0] * LS[0]), (NG[1] * LS[1]), (NG[2] * LS[2]) };
       POCL_MSG_WARN ("GET MUTABLE INFO : GLOBAL SIZE: %zu %zu %zu \n", Res[0],
                      Res[1], Res[2]);
-      PARAM_VALUE (&Res, sizeof (size_t) * node->command.run.pc.work_dim);
+      PARAM_VALUE (&Res, sizeof (size_t) * pc.work_dim);
       break;
     case CL_MUTABLE_DISPATCH_LOCAL_WORK_SIZE_KHR:
-      PARAM_SIZE (sizeof (size_t) * node->command.run.pc.work_dim);
-      PARAM_VALUE (&node->command.run.pc.local_size,
-                   sizeof (size_t) * node->command.run.pc.work_dim);
+      PARAM_SIZE (sizeof (size_t) * pc.work_dim);
+      PARAM_VALUE (&pc.local_size, sizeof (size_t) * pc.work_dim);
       break;
     default:
       return CL_INVALID_VALUE;

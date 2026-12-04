@@ -27,6 +27,29 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if !defined(__MINGW32__) && !defined(__STDC_NO_THREADS__)                    \
+  && (__STDC_VERSION__ >= 201112L)
+#include <threads.h>
+typedef thrd_t thread_t;
+typedef mtx_t mutex_t;
+#define THREAD_RET int
+#define THREAD_CREATE(t, f, a) thrd_create (t, f, a)
+#define THREAD_JOIN(t) thrd_join (t, NULL)
+#define MUTEX_INIT(m) mtx_init (m, mtx_plain)
+#define MUTEX_LOCK(m) mtx_lock (m)
+#define MUTEX_UNLOCK(m) mtx_unlock (m)
+#else
+#include <pthread.h>
+typedef pthread_t thread_t;
+typedef pthread_mutex_t mutex_t;
+#define THREAD_RET void *
+#define THREAD_CREATE(t, f, a) pthread_create (t, NULL, f, a)
+#define THREAD_JOIN(t) pthread_join (t, NULL)
+#define MUTEX_INIT(m) pthread_mutex_init (m, NULL)
+#define MUTEX_LOCK(m) pthread_mutex_lock (m)
+#define MUTEX_UNLOCK(m) pthread_mutex_unlock (m)
+#endif
+
 #include "command_buffer_common.h"
 #include "poclu.h"
 
@@ -342,6 +365,115 @@ test_update_errors (struct fixture *f)
   return EXIT_SUCCESS;
 }
 
+#define CONCURRENT_ELEMENTS 256
+#define CONCURRENT_RUNS 200
+
+struct updater
+{
+  struct cmdbuf_ext *ext;
+  cl_command_buffer_khr command_buffer;
+  cl_mutable_command_khr command;
+  mutex_t lock;
+  int stop;
+  cl_int error;
+};
+
+static int
+should_stop (struct updater *u)
+{
+  MUTEX_LOCK (&u->lock);
+  int stop = u->stop;
+  MUTEX_UNLOCK (&u->lock);
+  return stop;
+}
+
+/* Alternates between 64 work-items in groups of 8 and 32 in one group. */
+/* Alternates between 64 work-items in groups of 8 and 32 in one group. */
+/* Alternates between 64 work-items in groups of 8 and 32 in one group. */
+static THREAD_RET
+update_loop (void *arg)
+{
+  struct updater *u = arg;
+  const size_t globals[2] = { 64, 32 };
+  const size_t locals[2] = { 8, 32 };
+  cl_command_buffer_update_type_khr type
+    = CL_STRUCTURE_TYPE_MUTABLE_DISPATCH_CONFIG_KHR;
+  for (int i = 0; !should_stop (u) && u->error == CL_SUCCESS; ++i)
+    {
+      cl_mutable_dispatch_config_khr config = { 0 };
+      config.command = u->command;
+      config.global_work_size = &globals[i % 2];
+      config.local_work_size = &locals[i % 2];
+      const void *configs[] = { &config };
+      u->error = u->ext->clUpdateMutableCommandsKHR (u->command_buffer, 1,
+                                                     &type, configs);
+    }
+  return 0;
+}
+
+/* Updates racing with enqueues: each run uses one of the two configurations,
+   never the local size of one with the work-group count of the other. */
+static int
+test_concurrent_updates (struct fixture *f)
+{
+  struct cmdbuf_ext *ext = &f->ext;
+  cl_context context = f->context;
+  cl_command_queue queue = f->queue;
+  cl_kernel kernel = f->kernel;
+  cl_int error;
+  cl_mem buffer
+    = clCreateBuffer (context, CL_MEM_READ_WRITE,
+                      CONCURRENT_ELEMENTS * sizeof (cl_int), NULL, &error);
+  CHECK_CL_ERROR (error);
+  CHECK_CL_ERROR (clSetKernelArg (kernel, 0, sizeof (buffer), &buffer));
+
+  cl_command_buffer_properties_khr cmdbuf_props[]
+    = { CL_COMMAND_BUFFER_FLAGS_KHR, CL_COMMAND_BUFFER_MUTABLE_KHR, 0 };
+  cl_command_buffer_khr command_buffer
+    = ext->clCreateCommandBufferKHR (1, &queue, cmdbuf_props, &error);
+  CHECK_CL_ERROR (error);
+  const size_t global = 64, local = 8;
+  struct updater u = { 0 };
+  u.ext = ext;
+  u.command_buffer = command_buffer;
+  MUTEX_INIT (&u.lock);
+  CHECK_CL_ERROR (ext->clCommandNDRangeKernelKHR (
+    command_buffer, NULL, NULL, kernel, 1, NULL, &global, &local, 0, NULL,
+    NULL, &u.command));
+  CHECK_CL_ERROR (ext->clFinalizeCommandBufferKHR (command_buffer));
+
+  thread_t thread;
+  TEST_ASSERT (THREAD_CREATE (&thread, update_loop, &u) == 0);
+  cl_int result[CONCURRENT_ELEMENTS];
+  for (int run = 0; run < CONCURRENT_RUNS; ++run)
+    {
+      cl_int minus_one = -1;
+      CHECK_CL_ERROR (clEnqueueFillBuffer (queue, buffer, &minus_one,
+                                           sizeof (minus_one), 0,
+                                           sizeof (result), 0, NULL, NULL));
+      CHECK_CL_ERROR (ext->clEnqueueCommandBufferKHR (
+        1, &queue, command_buffer, 0, NULL, NULL));
+      CHECK_CL_ERROR (clEnqueueReadBuffer (
+        queue, buffer, CL_TRUE, 0, sizeof (result), result, 0, NULL, NULL));
+      size_t items = 0;
+      while (items < CONCURRENT_ELEMENTS && result[items] == (cl_int)items)
+        ++items;
+      TEST_ASSERT (items == 64 || items == 32);
+      for (size_t i = items; i < CONCURRENT_ELEMENTS; ++i)
+        TEST_ASSERT (result[i] == -1);
+    }
+  MUTEX_LOCK (&u.lock);
+  u.stop = 1;
+  MUTEX_UNLOCK (&u.lock);
+  THREAD_JOIN (thread);
+  CHECK_CL_ERROR (u.error);
+
+  CHECK_CL_ERROR (ext->clReleaseCommandBufferKHR (command_buffer));
+  CHECK_CL_ERROR (clReleaseMemObject (buffer));
+  CHECK_CL_ERROR (clSetKernelArg (kernel, 0, sizeof (f->buffer), &f->buffer));
+  return EXIT_SUCCESS;
+}
+
 int
 main (int _argc, char **_argv)
 {
@@ -394,6 +526,13 @@ main (int _argc, char **_argv)
     return EXIT_FAILURE;
 
   if (test_update (&f) || test_update_errors (&f))
+    return EXIT_FAILURE;
+
+  size_t max_wg_size = 0;
+  CHECK_CL_ERROR (clGetDeviceInfo (f.device, CL_DEVICE_MAX_WORK_GROUP_SIZE,
+                                   sizeof (max_wg_size), &max_wg_size, NULL));
+  if ((f.caps & CL_MUTABLE_DISPATCH_LOCAL_SIZE_KHR) && max_wg_size >= 32
+      && test_concurrent_updates (&f))
     return EXIT_FAILURE;
 
   CHECK_CL_ERROR (clReleaseCommandQueue (f.queue));

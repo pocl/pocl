@@ -76,6 +76,9 @@ Runtime fixes & features
   properties of the command instead of those of its command buffer, and
   `clRemapCommandBufferKHR` no longer fails on mutable command buffers with
   ND-range commands.
+* `clUpdateMutableCommandsKHR` is now serialized with the enqueues, remaps
+  and mutable command queries of the same command buffer, which could
+  observe a partially updated command when run from other threads.
 
 ===========================
 Driver-specific features

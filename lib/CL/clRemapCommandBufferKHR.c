@@ -61,6 +61,8 @@ POname (clRemapCommandBufferKHR) (cl_command_buffer_khr command_buffer,
     }
 
   _cl_command_node *cmd;
+  /* Serializes the reads with clUpdateMutableCommandsKHR. */
+  POCL_LOCK (command_buffer->mutex);
   LL_FOREACH (command_buffer->cmds, cmd)
   {
     assert (cmd->buffered);
@@ -276,8 +278,12 @@ POname (clRemapCommandBufferKHR) (cl_command_buffer_khr command_buffer,
         break;
       }
     if (errcode != CL_SUCCESS)
-      goto ERROR;
+      {
+        POCL_UNLOCK (command_buffer->mutex);
+        goto ERROR;
+      }
   }
+  POCL_UNLOCK (command_buffer->mutex);
 
   if (command_buffer->state == CL_COMMAND_BUFFER_STATE_EXECUTABLE_KHR)
     {
