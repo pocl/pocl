@@ -45,7 +45,7 @@ set(C_PROGRAMS_TO_BUILD test_clFinish test_clGetDeviceInfo test_clGetEventInfo
   test_clSetMemObjectDestructorCallback test_dbk_jpeg
   test_cl_pocl_content_size test_cl_pocl_content_size_migration
   test_deviceside_enqueue test_command_buffer test_command_buffer_images
-  test_command_buffer_in_order
+  test_command_buffer_in_order test_command_buffer_mutable_dispatch
   test_command_buffer_multi_device test_queue_creation_with_hints
   test_remote_discovery test_dbk_color_convert test_subgroup_queries
   test_image_normalized_conv)
@@ -193,6 +193,8 @@ add_test(NAME "runtime/test_command_buffer_images" COMMAND "test_command_buffer_
 
 add_test(NAME "runtime/test_command_buffer_in_order" COMMAND "test_command_buffer_in_order")
 
+add_test(NAME "runtime/test_command_buffer_mutable_dispatch" COMMAND "test_command_buffer_mutable_dispatch")
+
 add_test(NAME "runtime/test_command_buffer_multi_device" COMMAND "test_command_buffer_multi_device")
 
 add_test(NAME "runtime/test_device_address" COMMAND "test_device_address")
@@ -285,6 +287,7 @@ set_tests_properties( "runtime/clGetDeviceInfo" "runtime/clEnqueueNativeKernel"
   "runtime/test_cl_pocl_content_size" "runtime/test_deviceside_enqueue"
   "runtime/test_command_buffer" "runtime/test_command_buffer_images"
   "runtime/test_command_buffer_in_order"
+  "runtime/test_command_buffer_mutable_dispatch"
   "runtime/test_command_buffer_multi_device"
   "runtime/test_device_address" "runtime/test_svm"
   "runtime/test_device_address" "runtime/test_svm"
@@ -310,6 +313,7 @@ set_tests_properties(
   "runtime/test_command_buffer"
   "runtime/test_command_buffer_images"
   "runtime/test_command_buffer_in_order"
+  "runtime/test_command_buffer_mutable_dispatch"
   "runtime/test_command_buffer_multi_device"
   "runtime/test_device_address"
   "runtime/test_svm"

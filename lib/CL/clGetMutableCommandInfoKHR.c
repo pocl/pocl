@@ -51,6 +51,8 @@ POname (clGetMutableCommandInfoKHR) (cl_mutable_command_khr command,
 
   _cl_command_node *node = command;
   cl_command_buffer_khr cmd_buffer = node->cmd_buffer;
+  POCL_RETURN_ERROR_COND ((!IS_CL_OBJECT_VALID (cmd_buffer)),
+                          CL_INVALID_MUTABLE_COMMAND_KHR);
   /* All queues must have the same OpenCL context */
   //  cl_context ref_ctx = cmd_buffer->queues[0]->context;
   const cl_command_queue *queues = cmd_buffer->queues;
@@ -71,11 +73,16 @@ POname (clGetMutableCommandInfoKHR) (cl_mutable_command_khr command,
       break;
     case CL_MUTABLE_COMMAND_PROPERTIES_ARRAY_KHR:
       {
-        size_t num_properties = cmd_buffer->num_properties > 0
-                                  ? 2 * cmd_buffer->num_properties + 1
-                                  : 0;
-        POCL_RETURN_GETINFO_ARRAY (cl_command_buffer_properties_khr,
-                                   num_properties, cmd_buffer->properties);
+        const cl_command_properties_khr *props = node->command.run.properties;
+        size_t num_properties = 0;
+        if (props[0] != 0)
+          {
+            while (props[num_properties] != 0)
+              num_properties += 2;
+            num_properties += 1;
+          }
+        POCL_RETURN_GETINFO_ARRAY (cl_command_properties_khr, num_properties,
+                                   props);
         break;
       }
     case CL_MUTABLE_DISPATCH_KERNEL_KHR:
