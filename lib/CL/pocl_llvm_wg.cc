@@ -641,12 +641,10 @@ addWFVStage2PassesToPipeline(std::vector<std::string> &Passes) {
 
   addPass(Passes, "whole-function-vectorization");
 
-  addPass(Passes, "dot-cfg", PassType::Module);
 
   // Materialize the launcher and lower the remaining work-item context globals.
   addPass(Passes, "workgroup", PassType::Module);
   addPass(Passes, "always-inline", PassType::Module);
-
 }
 
 // old PM uses a vector of strings directly; new PM requires a single string
@@ -688,22 +686,22 @@ static bool runKernelCompilerPasses(cl_device_id Device, llvm::Module &Mod,
   PM.run(Mod);
 
   // Give each work-group compilation its own final IR dump.
-  SmallString<128> DumpPath;
-  int DumpFD;
-  if (std::error_code EC = sys::fs::createUniqueFile(
-          "pocl-post-passes-%%%%%%.ll", DumpFD, DumpPath)) {
-    POCL_MSG_ERR("Failed to create post-pass LLVM IR dump: %s\n",
-                 EC.message().c_str());
-  } else {
-    raw_fd_ostream Dump(DumpFD, true);
-    Mod.print(Dump, nullptr);
-    Dump.close();
-    if (Dump.has_error()) {
-      POCL_MSG_ERR("Failed to write post-pass LLVM IR to %s: %s\n",
-                   DumpPath.c_str(), Dump.error().message().c_str());
-      Dump.clear_error();
-    }
-  }
+  // SmallString<128> DumpPath;
+  // int DumpFD;
+  // if (std::error_code EC = sys::fs::createUniqueFile(
+  //         "pocl-post-passes-%%%%%%.ll", DumpFD, DumpPath)) {
+  //   POCL_MSG_ERR("Failed to create post-pass LLVM IR dump: %s\n",
+  //                EC.message().c_str());
+  // } else {
+  //   raw_fd_ostream Dump(DumpFD, true);
+  //   Mod.print(Dump, nullptr);
+  //   Dump.close();
+  //   if (Dump.has_error()) {
+  //     POCL_MSG_ERR("Failed to write post-pass LLVM IR to %s: %s\n",
+  //                  DumpPath.c_str(), Dump.error().message().c_str());
+  //     Dump.clear_error();
+  //   }
+  // }
   return true;
 }
 

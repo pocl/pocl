@@ -199,8 +199,8 @@ pocl_cache_kernel_cachedir_path (char *kernel_cachedir_path,
               && max_grid_width < dev->grid_width_specialization_limit
           ? "-smallgrid"
           : "",
-      /* Version the WFV path to bypass binaries built without a launcher. */
-      pocl_can_use_wfv (dev, run_cmd, specialized) ? "-wfv-v2" : "",
+      /* Version the WFV path for multi-group builtin lowering. */
+      pocl_can_use_wfv (dev, run_cmd, specialized) ? "-wfv-v3" : "",
       append_str);
   assert (bytes_written > 0 && bytes_written < POCL_MAX_PATHNAME_LENGTH);
 

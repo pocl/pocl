@@ -282,27 +282,39 @@ bool WholeFunctionVectorizationImpl::lowerIdCalls() {
       if (!Callee)
         continue;
 
-      const std::array<Value *, 3> *Ids;
-      if (Callee->getName() == GID_BUILTIN_NAME)
+      const StringRef Name = Callee->getName();
+      const std::array<Value *, 3> *Ids = nullptr;
+      if (Name == GID_BUILTIN_NAME)
         Ids = &GlobalIdGlobals;
-      else if (Callee->getName() == LID_BUILTIN_NAME)
+      else if (Name == LID_BUILTIN_NAME)
         Ids = &LocalIdGlobals;
-      else
+      else if (Name == GROUP_ID_BUILTIN_NAME)
+        Ids = &GroupIdGlobals;
+      else if (Name == NGROUPS_BUILTIN_NAME)
+        Ids = &NumGroupsGlobals;
+      else if (Name == LS_BUILTIN_NAME)
+        Ids = &LocalSizeGlobals;
+      else if (Name != GS_BUILTIN_NAME)
         continue;
 
       IRBuilder<> Builder(Call);
       Value *Dim = Call->getArgOperand(0);
-      Value *Id = ConstantInt::get(ST, 0);
+      auto GetValue = [&](unsigned Index) -> Value * {
+        return Ids ? Builder.CreateLoad(ST, (*Ids)[Index])
+                   : getGlobalSize(Index);
+      };
+      const bool IsSize = Name == LS_BUILTIN_NAME || Name == GS_BUILTIN_NAME ||
+                          Name == NGROUPS_BUILTIN_NAME;
+      Value *Id = ConstantInt::get(ST, IsSize ? 1 : 0);
       if (auto *ConstantDim = dyn_cast<ConstantInt>(Dim)) {
         uint64_t Index = ConstantDim->getZExtValue();
-        if (Index < Ids->size())
-          Id = Builder.CreateLoad(ST, (*Ids)[Index]);
+        if (Index < 3)
+          Id = GetValue(Index);
       } else {
-        for (unsigned Index = 0; Index < Ids->size(); ++Index) {
+        for (unsigned Index = 0; Index < 3; ++Index) {
           Value *Matches =
               Builder.CreateICmpEQ(Dim, ConstantInt::get(Dim->getType(), Index));
-          Id = Builder.CreateSelect(Matches,
-                                    Builder.CreateLoad(ST, (*Ids)[Index]), Id);
+          Id = Builder.CreateSelect(Matches, GetValue(Index), Id);
         }
       }
       Call->replaceAllUsesWith(Id);

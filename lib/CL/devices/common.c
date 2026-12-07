@@ -941,15 +941,9 @@ pocl_can_use_wfv (cl_device_id device, const _cl_command_run *cmd,
       || !pocl_get_bool_option ("POCL_ENABLE_WFV", 0))
     return 0;
 
-  const size_t required[3] = { POCL_WFV_GANG_SIZE, 1, 1 };
-  for (unsigned i = 0; i < 3; ++i)
-    {
-      const size_t local = cmd->pc.local_size[i];
-      const size_t global = local * cmd->pc.num_groups[i];
-      if (global != required[i] || local != required[i])
-        return 0;
-    }
-  return 1;
+  /* The scheduler invokes the vectorized gang once per work-group. */
+  return cmd->pc.local_size[0] == POCL_WFV_GANG_SIZE
+         && cmd->pc.local_size[1] == 1 && cmd->pc.local_size[2] == 1;
 }
 
 /* CPU driver stuff */
