@@ -86,27 +86,27 @@ static LogicalResult lowerOpenCLWorkDimFunc(func::CallOp Op,
 static const llvm::StringMap<
     std::function<LogicalResult(func::CallOp, PatternRewriter &)>>
     FuncMap = {
-        {"_Z12get_group_idj",
+        {"_Z16_cl_get_group_idj",
          [](auto Op, auto &Rewriter) {
            return lowerOpenCL3DimFunc<gpu::BlockIdOp>(Op, Rewriter);
          }},
-        {"_Z12get_local_idj",
+        {"_Z16_cl_get_local_idj",
          [](auto Op, auto &Rewriter) {
            return lowerOpenCL3DimFunc<gpu::ThreadIdOp>(Op, Rewriter);
          }},
-        {"_Z14get_local_sizej",
+        {"_Z18_cl_get_local_sizej",
          [](auto Op, auto &Rewriter) {
            return lowerOpenCL3DimFunc<gpu::BlockDimOp>(Op, Rewriter);
          }},
-        {"_Z14get_num_groupsj",
+        {"_Z18_cl_get_num_groupsj",
          [](auto Op, auto &Rewriter) {
            return lowerOpenCL3DimFunc<gpu::GridDimOp>(Op, Rewriter);
          }},
-        {"_Z7barrierj",
+        {"_Z11_cl_barrierj",
          [](auto Op, auto &Rewriter) {
            return lowerOpenCLBarrierFunc(Op, Rewriter);
          }},
-        {"_Z12get_work_dimv",
+        {"_Z16_cl_get_work_dimv",
          [](auto Op, auto &Rewriter) {
            return lowerOpenCLWorkDimFunc(Op, Rewriter);
          }},

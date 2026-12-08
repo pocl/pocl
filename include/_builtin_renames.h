@@ -1055,12 +1055,39 @@
 #define  atomic_fetch_max_explicit    _cl_atomic_fetch_max_explicit
 #define  atomic_fetch_max    _cl_atomic_fetch_max
 
+#define barrier            _cl_barrier
+#define get_fence          _cl_get_fence
 #define read_mem_fence     _cl_read_mem_fence
 #define write_mem_fence    _cl_write_mem_fence
 #define mem_fence          _cl_mem_fence
 #define work_group_barrier _cl_work_group_barrier
 #define atomic_work_item_fence _cl_atomic_work_item_fence
 #define wait_group_events  _cl_wait_group_events
+
+#define get_work_dim _cl_get_work_dim
+#define get_global_size _cl_get_global_size
+#define get_global_id _cl_get_global_id
+#define get_local_size _cl_get_local_size
+#define get_enqueued_local_size _cl_get_enqueued_local_size
+#define get_local_id _cl_get_local_id
+#define get_num_groups _cl_get_num_groups
+#define get_group_id _cl_get_group_id
+#define get_global_offset _cl_get_global_offset
+#define get_global_linear_id _cl_get_global_linear_id
+#define get_local_linear_id _cl_get_local_linear_id
+
+#define work_group_all _cl_work_group_all
+#define work_group_any _cl_work_group_any
+#define work_group_broadcast _cl_work_group_broadcast
+#define work_group_reduce_add _cl_work_group_reduce_add
+#define work_group_reduce_min _cl_work_group_reduce_min
+#define work_group_reduce_max _cl_work_group_reduce_max
+#define work_group_scan_inclusive_add _cl_work_group_scan_inclusive_add
+#define work_group_scan_inclusive_min _cl_work_group_scan_inclusive_min
+#define work_group_scan_inclusive_max _cl_work_group_scan_inclusive_max
+#define work_group_scan_exclusive_add _cl_work_group_scan_exclusive_add
+#define work_group_scan_exclusive_min _cl_work_group_scan_exclusive_min
+#define work_group_scan_exclusive_max _cl_work_group_scan_exclusive_max
 
 #define get_image_array_size _cl_get_image_array_size
 #define get_image_channel_data_type _cl_get_image_channel_data_type
@@ -1144,6 +1171,7 @@
 #define intel_sub_group_block_write_ui8 _cl_intel_sub_group_block_write_ui8
 
 #define bitfield_insert _cl_bitfield_insert
+#define bit_reverse _cl_bit_reverse
 #define bitfield_extract_signed _cl_bitfield_extract_signed
 #define bitfield_extract_unsigned _cl_bitfield_extract_unsigned
 

@@ -27,7 +27,7 @@ include("bitcode_rules")
 
 set(KERNEL_SOURCES ${SOURCES_GENERIC})
 
-list(REMOVE_ITEM KERNEL_SOURCES printf_base.c)
+list(REMOVE_ITEM KERNEL_SOURCES printf_base.c barrier.c)
 list(APPEND KERNEL_SOURCES svm_atomics.cl svm_atomics_host.cl)
 
 foreach(FILE

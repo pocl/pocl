@@ -5,7 +5,7 @@ declare void @llvm.nvvm.barrier0()
 ; and llvm-link just sets opaque-pointers setting to whatever default
 declare void @__pocl_unused(ptr  %arg1) noduplicate
 
-define void @_Z7barrierj(i32 %flags) noduplicate {
+define void @_Z11_cl_barrierj(i32 %flags) noduplicate {
 entry:
   call void @llvm.nvvm.barrier0()
   ret void

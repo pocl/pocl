@@ -241,13 +241,7 @@ sleef-pocl/tgamma.cl
 sleef-pocl/trunc.cl
 )
 
-if(KERNEL_TRIPLE_TARGETS_MSVC_TOOLCHAIN)
-  list(APPEND SOURCES_WITH_SLEEF barrier-msvc.ll)
-else()
-  list(APPEND SOURCES_WITH_SLEEF barrier.ll)
-endif()
-
-list(APPEND SOURCES_WITH_SLEEF "host/addrspace_operators.ll" "host/addrspace_operators_spir.ll")
+list(APPEND SOURCES_WITH_SLEEF barrier.c "host/get_fence.cl")
 
 # if ENABLE_HOST_CPU_VECTORIZE_BUILTINS is enabled, use Clang/LLVM builtins
 # this makes vectorization of (some) OpenCL builtins possible,

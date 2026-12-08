@@ -28,10 +28,10 @@ extern const size_t _local_size_z;
 
 #if _MSC_VER
 size_t _CL_READNONE _CL_OPTNONE
-__identifier ("?get_local_size@@$$J0YAKI@Z") (unsigned int dimindx)
+__identifier ("?_cl_get_local_size@@$$J0YAKI@Z") (unsigned int dimindx)
 #else
 size_t _CL_OVERLOADABLE _CL_READNONE _CL_OPTNONE
-get_local_size (unsigned int dimindx)
+POCL_BUILTIN_PREFIX (get_local_size) (unsigned int dimindx)
 #endif
 {
   switch(dimindx)
@@ -46,14 +46,14 @@ get_local_size (unsigned int dimindx)
 
 #if _MSC_VER
 size_t _CL_READNONE _CL_OPTNONE
-__identifier ("?get_enqueued_local_size@@$$J0YAKI@Z") (unsigned int dimindx)
+__identifier ("?_cl_get_enqueued_local_size@@$$J0YAKI@Z") (unsigned int dimindx)
 {
-  return __identifier ("?get_local_size@@$$J0YAKI@Z") (dimindx);
+  return __identifier ("?_cl_get_local_size@@$$J0YAKI@Z") (dimindx);
 }
 #else
 size_t _CL_OVERLOADABLE _CL_READNONE _CL_OPTNONE
-get_enqueued_local_size (unsigned int dimindx)
+POCL_BUILTIN_PREFIX (get_enqueued_local_size) (unsigned int dimindx)
 {
-  return get_local_size (dimindx);
+  return POCL_BUILTIN_PREFIX (get_local_size) (dimindx);
 }
 #endif

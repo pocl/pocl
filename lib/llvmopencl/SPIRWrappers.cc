@@ -890,6 +890,11 @@ public:
     Wrapper->removeFnAttr(Attribute::OptimizeNone);
     Wrapper->addFnAttr(Attribute::AlwaysInline);
     Wrapper->addFnAttr(Attribute::NoUnwind);
+    // e.g. barrier: the wrapper must not be moved / duplicated either
+    if (LibF->hasFnAttribute(Attribute::Convergent))
+      Wrapper->addFnAttr(Attribute::Convergent);
+    if (LibF->hasFnAttribute(Attribute::NoDuplicate))
+      Wrapper->addFnAttr(Attribute::NoDuplicate);
     return true;
   }
 };

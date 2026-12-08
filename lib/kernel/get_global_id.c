@@ -50,10 +50,10 @@ extern const size_t _global_id_z;
    the life easier for loopvec. This will be inlined and removed. */
 #if _MSC_VER
 size_t
-__identifier ("?get_global_id@@$$J0YAKI@Z") (unsigned dim)
+__identifier ("?_cl_get_global_id@@$$J0YAKI@Z") (unsigned dim)
 #else
 size_t
-_Z13get_global_idj (unsigned dim)
+_Z17_cl_get_global_idj (unsigned dim)
 #endif
 {
   switch (dim)

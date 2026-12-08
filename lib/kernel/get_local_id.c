@@ -28,10 +28,10 @@ extern const size_t _local_id_z;
 
 #ifdef _MSC_VER
 size_t _CL_READNONE _CL_OPTNONE
-__identifier ("?get_local_id@@$$J0YAKI@Z") (unsigned int dimindx)
+__identifier ("?_cl_get_local_id@@$$J0YAKI@Z") (unsigned int dimindx)
 #else
 size_t _CL_OVERLOADABLE _CL_READNONE _CL_OPTNONE
-get_local_id (unsigned int dimindx)
+POCL_BUILTIN_PREFIX (get_local_id) (unsigned int dimindx)
 #endif
 {
   switch(dimindx)
