@@ -1703,10 +1703,10 @@ int SharedCLContext::buildOrLinkProgram(
     assert(PlatBinaries.size() >= 1);
 
     // Annoyingly cl::Program constructor expects 'char' whereas Binaries
-    // come with an 'unsigned char' element type. Perhaps just copy it here
-    // to avoid problems.
-    const std::vector<char> &IL = reinterpret_cast<const std::vector<char> &>(
-        (*InputBinaries.begin()).second);
+    // come with an 'unsigned char' element type. Copy the data instead of
+    // type-punning the vector, which breaks strict aliasing.
+    const std::vector<unsigned char> &RawIL = (*InputBinaries.begin()).second;
+    const std::vector<char> IL(RawIL.begin(), RawIL.end());
 
     clProgramPtr pp(new cl::Program(ContextWithAllDevices, IL, false, &err));
     if (err != CL_SUCCESS) {
