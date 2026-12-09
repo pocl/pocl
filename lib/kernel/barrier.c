@@ -32,8 +32,12 @@ void __identifier ("pocl.barrier") (void)
 
 /* always_inline: avoid the "noinline optnone" which -O0 would add;
    the kernel compiler inlines the barrier anyway (FlattenGlobals). */
+/* The parameter is "unsigned int" instead of cl_mem_fence_flags (uint):
+   in the C library sources uint is uint32_t, which can be unsigned long
+   (e.g. with newlib on TCE) and would then be mangled differently than
+   the OpenCL C uint. */
 void _CL_OVERLOADABLE _CL_ALWAYSINLINE __attribute__ ((convergent, noduplicate))
-POCL_BUILTIN_PREFIX (barrier) (cl_mem_fence_flags flags)
+POCL_BUILTIN_PREFIX (barrier) (unsigned int flags)
 {
   __identifier ("pocl.barrier") ();
 }
