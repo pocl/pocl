@@ -213,6 +213,13 @@ typedef struct
   int force_generic_wg_func;
   /* If set to 1, disallow "small grid" WG function specialization. */
   int force_large_grid_wg_func;
+  /* Recorded state of a command-buffer ND-range command,
+   * for cl_khr_command_buffer_mutable_dispatch. */
+  cl_command_properties_khr properties[5];
+  cl_mutable_dispatch_fields_khr updatable_fields;
+  /* If 0, the local size was chosen by PoCL and is chosen again when the
+   * global size is updated. */
+  int local_size_specified;
 } _cl_command_run;
 
 /* For clEnqueueCommandBufferKHR(). */

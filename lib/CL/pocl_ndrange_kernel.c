@@ -435,6 +435,7 @@ static int
 process_command_ndrange_properties (
   int *assert_no_additional_wgs,
   cl_mutable_dispatch_fields_khr *updatable_fields,
+  int *updatable_fields_set,
   const cl_command_properties_khr *properties)
 {
   if (properties == NULL)
@@ -454,12 +455,15 @@ process_command_ndrange_properties (
     }
   POCL_RETURN_ERROR_ON ((num_properties == 0), CL_INVALID_VALUE,
                         "Properties != NULL, but zero properties in array\n");
-  unsigned i = 0;
-  for (key = properties; *key != 0; key += 2, ++i)
+  int asserts_set = CL_FALSE;
+  for (key = properties; *key != 0; key += 2)
     {
       switch (*key)
         {
         case CL_MUTABLE_DISPATCH_ASSERTS_KHR:
+          POCL_RETURN_ERROR_ON (asserts_set, CL_INVALID_VALUE,
+                                "CL_MUTABLE_DISPATCH_ASSERTS_KHR repeated\n");
+          asserts_set = CL_TRUE;
           /* An assertion by the user that the number of work-groups of
            * this ND-range kernel will not be updated beyond the number
            * defined when the ND-range kernel was recorded */
@@ -472,6 +476,10 @@ process_command_ndrange_properties (
           continue;
         case CL_MUTABLE_DISPATCH_UPDATABLE_FIELDS_KHR:
           {
+            POCL_RETURN_ERROR_ON (
+              *updatable_fields_set, CL_INVALID_VALUE,
+              "CL_MUTABLE_DISPATCH_UPDATABLE_FIELDS_KHR repeated\n");
+            *updatable_fields_set = CL_TRUE;
             cl_mutable_dispatch_fields_khr val
               = (cl_mutable_dispatch_fields_khr)key[1];
             cl_mutable_dispatch_fields_khr unknown
@@ -514,11 +522,20 @@ pocl_record_ndrange_kernel (cl_command_buffer_khr command_buffer,
 {
   int assert_no_add_wgs = CL_FALSE;
   cl_mutable_dispatch_fields_khr updatable_fields = 0;
+  int updatable_fields_set = CL_FALSE;
+  *cmd_ptr = NULL;
 
   int errcode = process_command_ndrange_properties (
-    &assert_no_add_wgs, &updatable_fields, properties);
+    &assert_no_add_wgs, &updatable_fields, &updatable_fields_set, properties);
   if (errcode != CL_SUCCESS)
     goto ERROR;
+
+  POCL_GOTO_ERROR_ON (
+    ((assert_no_add_wgs || command_buffer->assert_no_more_wgs)
+     && local_work_size == NULL),
+    CL_INVALID_VALUE,
+    "CL_MUTABLE_DISPATCH_ASSERT_NO_ADDITIONAL_WORK_GROUPS_KHR requires "
+    "local_work_size\n");
 
   errcode = pocl_ndrange_kernel_common (
     command_buffer, command_queue, updatable_fields, kernel, src_arguments,
@@ -530,6 +547,20 @@ pocl_record_ndrange_kernel (cl_command_buffer_khr command_buffer,
 
   assert(cmd_ptr);
   _cl_command_node *cmd = *cmd_ptr;
+
+  cl_device_id realdev = pocl_real_dev (command_queue->device);
+  cmd->command.run.updatable_fields
+    = updatable_fields_set ? updatable_fields
+                           : realdev->cmdbuf_mutable_dispatch_capabilities;
+  cmd->command.run.local_size_specified = (local_work_size != NULL);
+  if (properties != NULL)
+    {
+      unsigned n = 0;
+      while (properties[n] != 0)
+        n += 2;
+      memcpy (cmd->command.run.properties, properties,
+              (n + 1) * sizeof (cl_command_properties_khr));
+    }
   /* TODO should this retain be done also from RemapCommandBuffer ? */
   for (unsigned i = 0; i < kernel->meta->num_args; ++i)
     {
@@ -609,9 +640,9 @@ pocl_ndrange_kernel_common (cl_command_buffer_khr command_buffer,
   if (updatable_fields)
     POCL_RETURN_ERROR_ON (
       ((dev_mut_supp & updatable_fields) != updatable_fields),
-      CL_INVALID_VALUE,
+      CL_INVALID_OPERATION,
       "The device (%zu) does not support requested updatable fields (%zu)\n",
-      (size_t)updatable_fields, (size_t)dev_mut_supp);
+      (size_t)dev_mut_supp, (size_t)updatable_fields);
 
   errcode = pocl_kernel_calc_wg_size (
       realdev, kernel, program_dev_i, work_dim,

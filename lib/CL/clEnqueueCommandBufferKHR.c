@@ -168,6 +168,8 @@ POname (clEnqueueCommandBufferKHR) (cl_uint num_queues,
               sizeof (cl_event) * (num_syncpoints + num_events_in_wait_list));
 
       unsigned sync_id = 0;
+      /* Serializes the copies with clUpdateMutableCommandsKHR. */
+      POCL_LOCK (command_buffer->mutex);
       LL_FOREACH (command_buffer->cmds, cmd)
       {
         unsigned j = 0, k = 0;
@@ -203,6 +205,7 @@ POname (clEnqueueCommandBufferKHR) (cl_uint num_queues,
           {
             POCL_MSG_ERR ("Failed to instantiate recorded command: %i\n",
                           errcode);
+            POCL_UNLOCK (command_buffer->mutex);
             pocl_mem_manager_free_command (node);
             return errcode;
           }
@@ -212,12 +215,14 @@ POname (clEnqueueCommandBufferKHR) (cl_uint num_queues,
         if (errcode != CL_SUCCESS)
           {
             POCL_MSG_ERR ("Failed to allocate temporary command parameters\n");
+            POCL_UNLOCK (command_buffer->mutex);
             pocl_mem_manager_free_command (node);
             return errcode;
           }
 
         pocl_command_enqueue (used_queues[cmd->queue_idx], node);
       }
+      POCL_UNLOCK (command_buffer->mutex);
 
       /* We need an event for the completion of the command buffer as a whole.
        */
