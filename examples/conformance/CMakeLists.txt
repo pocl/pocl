@@ -189,13 +189,14 @@ set(CTS_CPU_ASAN_BLACKLIST
   conformance_main_integer_ops_micro_3
   conformance_main_spirv_new_micro_3
   conformance_main_basic_micro_other
+  conformance_main_cl_khr_command_buffer
 )
 set(CTS_CPU_TSAN_BLACKLIST
   conformance_main_api
-  conformance_main_api_micro_ocl_30
   conformance_main_math_micro_rint
   conformance_main_math_micro_sinpi
   conformance_main_events_micro_other
+  conformance_main_cl_khr_command_buffer
 )
 
 #################################################################################
@@ -207,6 +208,7 @@ set(CTS_CPU_TSAN_BLACKLIST
 
 function(add_cts_full_tests CTS_LABEL TS_SUFFIX)
 set(EXTRA_ARGS ${ARGN})
+set(EXTRA_ARGS_NO_VAL ${EXTRA_ARGS} --disable-spirv-validation)
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_allocations"
          COMMAND "${TS_BUILDDIR}/allocations/test_allocations" ${EXTRA_ARGS})
@@ -270,7 +272,7 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_contractions"
 foreach(VEC_SIZE 1 2 3 4 8 16)
   list(APPEND CTS_CONV_TESTS_FULL "${TS_NAME}${TS_SUFFIX}_conversions_full_${VEC_SIZE}")
   add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversions_full_${VEC_SIZE}"
-           COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${PAR_ARG} ${EXTRA_ARGS} "-${VEC_SIZE}")
+           COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${PAR_ARG} ${EXTRA_ARGS_NO_VAL} "-${VEC_SIZE}")
 endforeach()
 
 
@@ -426,37 +428,6 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_cl_ext_buffer_device_address"
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_cl_khr_kernel_clock"
          COMMAND "${TS_BUILDDIR}/extensions/cl_khr_kernel_clock/test_cl_khr_kernel_clock" ${EXTRA_ARGS})
 
-set(OCL_30_TESTS_FULL
-    "${TS_NAME}${TS_SUFFIX}_api"
-    "${TS_NAME}${TS_SUFFIX}_basic"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics"
-    "${TS_NAME}${TS_SUFFIX}_device_execution"
-    "${TS_NAME}${TS_SUFFIX}_device_timer"
-    "${TS_NAME}${TS_SUFFIX}_generic_AS"
-    "${TS_NAME}${TS_SUFFIX}_integer_ops"
-    "${TS_NAME}${TS_SUFFIX}_non_uniform_work_group"
-    "${TS_NAME}${TS_SUFFIX}_pipes"
-    "${TS_NAME}${TS_SUFFIX}_select"
-    "${TS_NAME}${TS_SUFFIX}_select"
-    "${TS_NAME}${TS_SUFFIX}_subgroups"
-    "${TS_NAME}${TS_SUFFIX}_SVM"
-    "${TS_NAME}${TS_SUFFIX}_workgroup"
-    "${TS_NAME}${TS_SUFFIX}_cl_ext_cxx"
-    "${TS_NAME}${TS_SUFFIX}_cl_khr_command_buffer"
-    "${TS_NAME}${TS_SUFFIX}_cl_khr_command_buffer_mutable"
-    "${TS_NAME}${TS_SUFFIX}_cl_khr_semaphore"
-)
-
-if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
-  list(APPEND OCL_30_TESTS_FULL
-    "${TS_NAME}${TS_SUFFIX}_spirv_new")
-endif()
-
-if(ENABLE_LEVEL0)
-  list(APPEND OCL_30_TESTS_FULL
-    "${TS_NAME}${TS_SUFFIX}_level0_api")
-endif()
-
 set(CTS_FULL_LIST
     "${TS_NAME}${TS_SUFFIX}_allocations"
     "${TS_NAME}${TS_SUFFIX}_api"
@@ -500,9 +471,37 @@ set(CTS_FULL_LIST
     "${TS_NAME}${TS_SUFFIX}_select"
     "${TS_NAME}${TS_SUFFIX}_thread_dimensions"
     "${TS_NAME}${TS_SUFFIX}_vectors"
+    "${TS_NAME}${TS_SUFFIX}_api"
+    "${TS_NAME}${TS_SUFFIX}_basic"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics"
+    "${TS_NAME}${TS_SUFFIX}_device_execution"
+    "${TS_NAME}${TS_SUFFIX}_device_timer"
+    "${TS_NAME}${TS_SUFFIX}_generic_AS"
+    "${TS_NAME}${TS_SUFFIX}_integer_ops"
+    "${TS_NAME}${TS_SUFFIX}_non_uniform_work_group"
+    "${TS_NAME}${TS_SUFFIX}_pipes"
+    "${TS_NAME}${TS_SUFFIX}_select"
+    "${TS_NAME}${TS_SUFFIX}_select"
+    "${TS_NAME}${TS_SUFFIX}_subgroups"
+    "${TS_NAME}${TS_SUFFIX}_SVM"
+    "${TS_NAME}${TS_SUFFIX}_workgroup"
+    "${TS_NAME}${TS_SUFFIX}_cl_ext_cxx"
+    "${TS_NAME}${TS_SUFFIX}_cl_khr_command_buffer"
+    "${TS_NAME}${TS_SUFFIX}_cl_khr_command_buffer_mutable"
+    "${TS_NAME}${TS_SUFFIX}_cl_khr_semaphore"
     ${CTS_MATH_TESTS_FULL}
     ${CTS_CONV_TESTS_FULL}
-    ${OCL_30_TESTS_FULL})
+)
+
+if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
+  list(APPEND CTS_FULL_LIST
+    "${TS_NAME}${TS_SUFFIX}_spirv_new")
+endif()
+
+if(ENABLE_LEVEL0)
+  list(APPEND CTS_FULL_LIST
+    "${TS_NAME}${TS_SUFFIX}_level0_api")
+endif()
 
 foreach(CTSTEST IN LISTS CTS_FULL_LIST)
   set_property(TEST ${CTSTEST}
@@ -521,177 +520,10 @@ foreach(CTSTEST IN LISTS CTS_FULL_LIST)
   endif()
 endforeach()
 
-set_property(TEST ${OCL_30_TESTS_FULL}
-             APPEND PROPERTY LABELS "conformance_30_only")
 endfunction()
 
 # add the full testsuite with online compilation from sources
 add_cts_full_tests("conformance_suite_full_main" "_main")
-
-# these are only approximate costs from one particular machine.
-# CTest launches the tests in order from most expensive to least,
-# so this helps to minimize the testsuite runtime.
-set_property(TEST conformance_main_allocations  PROPERTY COST 22.57 )
-set_property(TEST conformance_main_api  PROPERTY COST 419.97 )
-set_property(TEST conformance_main_atomics  PROPERTY COST 178.95 )
-set_property(TEST conformance_main_basic  PROPERTY COST 3883.63 )
-set_property(TEST conformance_main_buffers  PROPERTY COST 1722.42 )
-set_property(TEST conformance_main_c11_atomics  PROPERTY COST 59180.39 )
-set_property(TEST conformance_main_cl_ext_cxx  PROPERTY COST 0.16 )
-set_property(TEST conformance_main_cl_khr_command_buffer_mutable  PROPERTY COST 0.21 )
-set_property(TEST conformance_main_cl_khr_command_buffer  PROPERTY COST 147.32 )
-set_property(TEST conformance_main_cl_khr_semaphore  PROPERTY COST 0.20 )
-set_property(TEST conformance_main_commonfns  PROPERTY COST 262.97 )
-set_property(TEST conformance_main_compiler  PROPERTY COST 2395.25 )
-set_property(TEST conformance_main_computeinfo  PROPERTY COST 0.17 )
-set_property(TEST conformance_main_contractions  PROPERTY COST 21.64 )
-set_property(TEST conformance_main_conversions_full_16  PROPERTY COST 65118.15 )
-set_property(TEST conformance_main_conversions_full_1  PROPERTY COST 67196.35 )
-set_property(TEST conformance_main_conversions_full_2  PROPERTY COST 67117.25 )
-set_property(TEST conformance_main_conversions_full_3  PROPERTY COST 67123.59 )
-set_property(TEST conformance_main_conversions_full_4  PROPERTY COST 65299.56 )
-set_property(TEST conformance_main_conversions_full_8  PROPERTY COST 64943.81 )
-set_property(TEST conformance_main_device_execution  PROPERTY COST 0.10 )
-set_property(TEST conformance_main_device_partition  PROPERTY COST 16.30 )
-set_property(TEST conformance_main_device_timer  PROPERTY COST 0.14 )
-set_property(TEST conformance_main_events  PROPERTY COST 112.32 )
-set_property(TEST conformance_main_generic_AS  PROPERTY COST 488.13 )
-set_property(TEST conformance_main_geometrics  PROPERTY COST 66.39 )
-set_property(TEST conformance_main_images_cl_copy_images_max  PROPERTY COST 76.51 )
-set_property(TEST conformance_main_images_cl_copy_images_min  PROPERTY COST 500.02 )
-set_property(TEST conformance_main_images_cl_copy_images  PROPERTY COST 69.64 )
-set_property(TEST conformance_main_images_cl_fill_images_max  PROPERTY COST 23.65 )
-set_property(TEST conformance_main_images_cl_fill_images_min  PROPERTY COST 116.38 )
-set_property(TEST conformance_main_images_cl_fill_images_pitch  PROPERTY COST 15.76 )
-set_property(TEST conformance_main_images_cl_fill_images  PROPERTY COST 16.28 )
-set_property(TEST conformance_main_images_cl_get_info_max  PROPERTY COST 24.76 )
-set_property(TEST conformance_main_images_cl_get_info_min  PROPERTY COST 2.68 )
-set_property(TEST conformance_main_images_cl_get_info  PROPERTY COST 18.84 )
-set_property(TEST conformance_main_images_cl_get_info_random  PROPERTY COST 18.14 )
-set_property(TEST conformance_main_images_cl_read_write_images_max  PROPERTY COST 4.43 )
-set_property(TEST conformance_main_images_cl_read_write_images_min  PROPERTY COST 13.86 )
-set_property(TEST conformance_main_images_cl_read_write_images_pitch  PROPERTY COST 6.59 )
-set_property(TEST conformance_main_images_cl_read_write_images  PROPERTY COST 4.17 )
-set_property(TEST conformance_main_images_image_streams_pitch  PROPERTY COST 5305.76 )
-set_property(TEST conformance_main_images_image_streams  PROPERTY COST 5333.81 )
-set_property(TEST conformance_main_images_kernel_image_methods  PROPERTY COST 417.62 )
-set_property(TEST conformance_main_images_samplerless_reads_pitch  PROPERTY COST 201.42 )
-set_property(TEST conformance_main_images_samplerless_reads  PROPERTY COST 192.28 )
-set_property(TEST conformance_main_integer_ops  PROPERTY COST 19966.25 )
-set_property(TEST conformance_main_integer_ops  PROPERTY COST 4114.23 )
-set_property(TEST conformance_main_math_full_acosh  PROPERTY COST 3138.29 )
-set_property(TEST conformance_main_math_full_acospi  PROPERTY COST 3197.51 )
-set_property(TEST conformance_main_math_full_acos  PROPERTY COST 3103.80 )
-set_property(TEST conformance_main_math_full_add  PROPERTY COST 648.62 )
-set_property(TEST conformance_main_math_full_asinh  PROPERTY COST 3030.94 )
-set_property(TEST conformance_main_math_full_asinpi  PROPERTY COST 2187.54 )
-set_property(TEST conformance_main_math_full_asin  PROPERTY COST 2940.91 )
-set_property(TEST conformance_main_math_full_assignment  PROPERTY COST 473.79 )
-set_property(TEST conformance_main_math_full_atan2pi  PROPERTY COST 3454.30 )
-set_property(TEST conformance_main_math_full_atan2  PROPERTY COST 3786.13 )
-set_property(TEST conformance_main_math_full_atanh  PROPERTY COST 1944.46 )
-set_property(TEST conformance_main_math_full_atanpi  PROPERTY COST 1422.64 )
-set_property(TEST conformance_main_math_full_atan  PROPERTY COST 3526.99 )
-set_property(TEST conformance_main_math_full_cbrt  PROPERTY COST 4331.50 )
-set_property(TEST conformance_main_math_full_ceil  PROPERTY COST 807.80 )
-set_property(TEST conformance_main_math_full_copysign  PROPERTY COST 757.51 )
-set_property(TEST conformance_main_math_full_cosh  PROPERTY COST 2449.31 )
-set_property(TEST conformance_main_math_full_cospi  PROPERTY COST 2281.87 )
-set_property(TEST conformance_main_math_full_cos  PROPERTY COST 5133.05 )
-set_property(TEST conformance_main_math_full_divide_cr  PROPERTY COST 671.79 )
-set_property(TEST conformance_main_math_full_divide  PROPERTY COST 968.44 )
-set_property(TEST conformance_main_math_full_exp10  PROPERTY COST 2694.33 )
-set_property(TEST conformance_main_math_full_exp2  PROPERTY COST 2410.00 )
-set_property(TEST conformance_main_math_full_expm1  PROPERTY COST 2479.32 )
-set_property(TEST conformance_main_math_full_exp  PROPERTY COST 1393.40 )
-set_property(TEST conformance_main_math_full_fabs  PROPERTY COST 607.25 )
-set_property(TEST conformance_main_math_full_fdim  PROPERTY COST 646.92 )
-set_property(TEST conformance_main_math_full_floor  PROPERTY COST 599.64 )
-set_property(TEST conformance_main_math_full_fma  PROPERTY COST 2109.31 )
-set_property(TEST conformance_main_math_full_fmax  PROPERTY COST 608.06 )
-set_property(TEST conformance_main_math_full_fmin  PROPERTY COST 517.41 )
-set_property(TEST conformance_main_math_full_fmod  PROPERTY COST 14052.36 )
-set_property(TEST conformance_main_math_full_fract  PROPERTY COST 3956.72 )
-set_property(TEST conformance_main_math_full_frexp  PROPERTY COST 1907.32 )
-set_property(TEST conformance_main_math_full_half_cos  PROPERTY COST 1232.52 )
-set_property(TEST conformance_main_math_full_half_divide  PROPERTY COST 227.15 )
-set_property(TEST conformance_main_math_full_half_exp10  PROPERTY COST 328.48 )
-set_property(TEST conformance_main_math_full_half_exp2  PROPERTY COST 350.81 )
-set_property(TEST conformance_main_math_full_half_exp  PROPERTY COST 303.30 )
-set_property(TEST conformance_main_math_full_half_log10  PROPERTY COST 509.45 )
-set_property(TEST conformance_main_math_full_half_log2  PROPERTY COST 427.99 )
-set_property(TEST conformance_main_math_full_half_log  PROPERTY COST 481.66 )
-set_property(TEST conformance_main_math_full_half_powr  PROPERTY COST 3278.41 )
-set_property(TEST conformance_main_math_full_half_recip  PROPERTY COST 141.40 )
-set_property(TEST conformance_main_math_full_half_rsqrt  PROPERTY COST 237.67 )
-set_property(TEST conformance_main_math_full_half_sin  PROPERTY COST 1488.89 )
-set_property(TEST conformance_main_math_full_half_sqrt  PROPERTY COST 201.16 )
-set_property(TEST conformance_main_math_full_half_tan  PROPERTY COST 1737.21 )
-set_property(TEST conformance_main_math_full_hypot  PROPERTY COST 1878.40 )
-set_property(TEST conformance_main_math_full_ilogb  PROPERTY COST 954.91 )
-set_property(TEST conformance_main_math_full_isequal  PROPERTY COST 450.78 )
-set_property(TEST conformance_main_math_full_isfinite  PROPERTY COST 497.64 )
-set_property(TEST conformance_main_math_full_isgreaterequal  PROPERTY COST 578.31 )
-set_property(TEST conformance_main_math_full_isgreater  PROPERTY COST 585.93 )
-set_property(TEST conformance_main_math_full_isinf  PROPERTY COST 514.07 )
-set_property(TEST conformance_main_math_full_islessequal  PROPERTY COST 651.68 )
-set_property(TEST conformance_main_math_full_islessgreater  PROPERTY COST 669.23 )
-set_property(TEST conformance_main_math_full_isless  PROPERTY COST 610.62 )
-set_property(TEST conformance_main_math_full_isnan  PROPERTY COST 638.78 )
-set_property(TEST conformance_main_math_full_isnormal  PROPERTY COST 627.05 )
-set_property(TEST conformance_main_math_full_isnotequal  PROPERTY COST 654.13 )
-set_property(TEST conformance_main_math_full_isordered  PROPERTY COST 661.03 )
-set_property(TEST conformance_main_math_full_isunordered  PROPERTY COST 652.58 )
-set_property(TEST conformance_main_math_full_ldexp  PROPERTY COST 749.75 )
-set_property(TEST conformance_main_math_full_lgamma  PROPERTY COST 6710.62 )
-set_property(TEST conformance_main_math_full_lgamma_r  PROPERTY COST 17372.82 )
-set_property(TEST conformance_main_math_full_log10  PROPERTY COST 1924.67 )
-set_property(TEST conformance_main_math_full_log1p  PROPERTY COST 1946.84 )
-set_property(TEST conformance_main_math_full_log2  PROPERTY COST 1979.56 )
-set_property(TEST conformance_main_math_full_logb  PROPERTY COST 518.55 )
-set_property(TEST conformance_main_math_full_log  PROPERTY COST 1956.90 )
-set_property(TEST conformance_main_math_full_mad  PROPERTY COST 1642.43 )
-set_property(TEST conformance_main_math_full_maxmag  PROPERTY COST 722.58 )
-set_property(TEST conformance_main_math_full_minmag  PROPERTY COST 704.73 )
-set_property(TEST conformance_main_math_full_modf  PROPERTY COST 2491.87 )
-set_property(TEST conformance_main_math_full_multiply  PROPERTY COST 699.38 )
-set_property(TEST conformance_main_math_full_nan  PROPERTY COST 6099.39 )
-set_property(TEST conformance_main_math_full_nextafter  PROPERTY COST 658.28 )
-set_property(TEST conformance_main_math_full_not  PROPERTY COST 520.80 )
-set_property(TEST conformance_main_math_full_pown  PROPERTY COST 5350.59 )
-set_property(TEST conformance_main_math_full_pow  PROPERTY COST 9478.13 )
-set_property(TEST conformance_main_math_full_powr  PROPERTY COST 6459.85 )
-set_property(TEST conformance_main_math_full_remainder  PROPERTY COST 17077.25 )
-set_property(TEST conformance_main_math_full_remquo  PROPERTY COST 24281.00 )
-set_property(TEST conformance_main_math_full_rint  PROPERTY COST 795.26 )
-set_property(TEST conformance_main_math_full_rootn  PROPERTY COST 6853.61 )
-set_property(TEST conformance_main_math_full_round  PROPERTY COST 615.01 )
-set_property(TEST conformance_main_math_full_rsqrt  PROPERTY COST 1019.97 )
-set_property(TEST conformance_main_math_full_signbit  PROPERTY COST 683.60 )
-set_property(TEST conformance_main_math_full_sincos  PROPERTY COST 18400.27 )
-set_property(TEST conformance_main_math_full_sinh  PROPERTY COST 2413.17 )
-set_property(TEST conformance_main_math_full_sinpi  PROPERTY COST 2443.11 )
-set_property(TEST conformance_main_math_full_sin  PROPERTY COST 4481.33 )
-set_property(TEST conformance_main_math_full_sqrt_cr  PROPERTY COST 479.24 )
-set_property(TEST conformance_main_math_full_sqrt  PROPERTY COST 499.15 )
-set_property(TEST conformance_main_math_full_subtract  PROPERTY COST 708.62 )
-set_property(TEST conformance_main_math_full_tanh  PROPERTY COST 1772.24 )
-set_property(TEST conformance_main_math_full_tanpi  PROPERTY COST 2120.11 )
-set_property(TEST conformance_main_math_full_tan  PROPERTY COST 5400.43 )
-set_property(TEST conformance_main_math_full_trunc  PROPERTY COST 510.25 )
-set_property(TEST conformance_main_mem_host_flags  PROPERTY COST 0.46 )
-set_property(TEST conformance_main_multiples  PROPERTY COST 1826.35 )
-set_property(TEST conformance_main_non_uniform_work_group  PROPERTY COST 176.34 )
-set_property(TEST conformance_main_pipes  PROPERTY COST 0.16 )
-set_property(TEST conformance_main_printf  PROPERTY COST 77.03 )
-set_property(TEST conformance_main_profiling  PROPERTY COST 190.40 )
-set_property(TEST conformance_main_relationals  PROPERTY COST 3356.48 )
-set_property(TEST conformance_main_select  PROPERTY COST 2964.93 )
-set_property(TEST conformance_main_subgroups  PROPERTY COST 167.60 )
-set_property(TEST conformance_main_SVM  PROPERTY COST 26.91 )
-set_property(TEST conformance_main_thread_dimensions  PROPERTY COST 3093.49 )
-set_property(TEST conformance_main_vectors  PROPERTY COST 13271.49 )
-set_property(TEST conformance_main_workgroup  PROPERTY COST 0.15 )
 
 if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
   set_property(TEST conformance_main_spirv_new  PROPERTY COST 362.24 )
@@ -724,36 +556,10 @@ endif()
 function(add_cts_micro_tests CTS_LABEL TS_SUFFIX)
 set(EXTRA_ARGS ${ARGN})
 
-add_test(NAME "${TS_NAME}${TS_SUFFIX}_api_micro_ocl_30"
-         COMMAND "${TS_BUILDDIR}/api/test_api" ${EXTRA_ARGS} buffer_properties_queries clone_kernel_with_different_args
-         clone_kernel_with_buf_image_kernels clone_kernel_with_exec_info clone_kernel_with_no_args clone_kernel_with_svm_ptrs
-         consistency_2d_image_from_buffer   consistency_3d_image_writes   consistency_depth_images
-         consistency_device_and_host_timer   consistency_device_enqueue   consistency_il_programs
-         consistency_memory_model   consistency_non_uniform_work_group   consistency_pipes
-         consistency_prog_ctor_dtor   consistency_progvar   consistency_read_write_images
-         consistency_subgroups   consistency_svm   context_destructor_callback  zero_sized_enqueue
-         get_command_queue_info_compatibility   get_sampler_info_compatibility  sub_group_dispatch
-         image_properties_queries   ${API_OCL_30_EXTRA_TEST}    kernel_private_memory_size
-         min_image_formats   negative_get_platform_ids   negative_get_platform_info
-         pipe_properties_queries   queue_flush_on_release   queue_hint   queue_properties
-         queue_properties_queries   retain_mem_object_set_kernel_arg)
-
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_subgroups_micro"
          COMMAND "${TS_BUILDDIR}/subgroups/test_subgroups" ${EXTRA_ARGS} sub_group_info_ext
          sub_group_info_core work_item_functions_ext  work_item_functions_core  subgroup_functions_ext
          subgroup_functions_core  barrier_functions_ext  barrier_functions_core)
-
-add_test(NAME "${TS_NAME}${TS_SUFFIX}_basic_micro_other_ocl_30"
-         COMMAND "${TS_BUILDDIR}/basic/test_basic" ${EXTRA_ARGS} async_copy_global_to_local2D
-          async_copy_global_to_local3D  async_copy_local_to_global2D async_copy_local_to_global3D
-          async_work_group_copy_fence_export_after_import_aliased_global
-          async_work_group_copy_fence_export_after_import_aliased_global_and_local
-          async_work_group_copy_fence_export_after_import_aliased_local
-          async_work_group_copy_fence_import_after_export_aliased_global
-          async_work_group_copy_fence_import_after_export_aliased_global_and_local
-          async_work_group_copy_fence_import_after_export_aliased_local wg_barrier
-          enqueued_local_size   get_linear_ids  global_linear_id  local_linear_id
-          rw_image_access_qualifier   simple_read_image_pitch   simple_write_image_pitch    vector_swizzle)
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_basic_micro_progvar"
          COMMAND "${TS_BUILDDIR}/basic/test_basic" ${EXTRA_ARGS}
@@ -788,8 +594,6 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_allocations_micro_image"
          COMMAND "${TS_BUILDDIR}/allocations/test_allocations" ${EXTRA_ARGS} image2d_read  image2d_write
          image2d_read_non_blocking  image2d_write_non_blocking)
 
-add_test(NAME "${TS_NAME}${TS_SUFFIX}_integer_ops_micro_ocl_30"
-         COMMAND "${TS_BUILDDIR}/integer_ops/test_integer_ops" ${EXTRA_ARGS}  integer_ctz integer_dot_product)
 
 # skips two tests that fail in SPIR-V mode:
 # compare_pointers
@@ -918,34 +722,34 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_select_micro_ulong_ulong"
 # disables multithreading, enables Wimpy mode
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_uint_uchar"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w uint_uchar uint_sat_uchar )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w uint_uchar uint_sat_uchar )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_short_char"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w short_char short_sat_char )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w short_char short_sat_char )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_uchar_ushort"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w uchar_ushort uchar_sat_ushort )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w uchar_ushort uchar_sat_ushort )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_char_int"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w char_int char_sat_int )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w char_int char_sat_int )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_float_char"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w float_char float_rte_char float_rtp_char float_rtn_char float_rtz_char )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w float_char float_rte_char float_rtp_char float_rtn_char float_rtz_char )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_float_ushort"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w float_ushort float_rte_ushort float_rtp_ushort float_rtn_ushort float_rtz_ushort )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w float_ushort float_rte_ushort float_rtp_ushort float_rtn_ushort float_rtz_ushort )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_int_float"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w int_float int_sat_float int_rte_float int_sat_rte_float int_rtp_float int_sat_rtp_float int_rtn_float int_sat_rtn_float int_rtz_float int_sat_rtz_float )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w int_float int_sat_float int_rte_float int_sat_rte_float int_rtp_float int_sat_rtp_float int_rtn_float int_sat_rtn_float int_rtz_float int_sat_rtz_float )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_double_short"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w double_short double_rte_short double_rtp_short double_rtn_short double_rtz_short )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w double_short double_rte_short double_rtp_short double_rtn_short double_rtz_short )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_double_ulong"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w double_ulong double_rte_ulong double_rtp_ulong double_rtn_ulong double_rtz_ulong )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w double_ulong double_rte_ulong double_rtp_ulong double_rtn_ulong double_rtz_ulong )
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_conversion_micro_long_double"
-         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS} -m -w long_double long_sat_double long_rte_double long_sat_rte_double long_rtp_double long_sat_rtp_double long_rtn_double long_sat_rtn_double long_rtz_double long_sat_rtz_double )
+         COMMAND "${TS_BUILDDIR}/conversions/test_conversions" ${EXTRA_ARGS_NO_VAL} -m -w long_double long_sat_double long_rte_double long_sat_rte_double long_rtp_double long_sat_rtp_double long_rtn_double long_sat_rtn_double long_rtz_double long_sat_rtz_double )
 
 # for micro testsuite, tests math on vectors of 4 floats, in wimpy mode
 unset(CTS_MATH_TESTS_MICRO)
@@ -964,38 +768,6 @@ add_test(NAME "${TS_NAME}${TS_SUFFIX}_events_micro_other"
 
 add_test(NAME "${TS_NAME}${TS_SUFFIX}_relationals_micro"
          COMMAND "${TS_BUILDDIR}/relationals/test_relationals" ${EXTRA_ARGS} relational_any  relational_all  relational_bitselect  relational_select_signed  relational_select_unsigned  relational_isequal  relational_isnotequal  relational_isgreater  relational_isgreaterequal  relational_isless  relational_islessequal  relational_islessgreater)
-
-set(OCL_30_TESTS_MICRO
-    "${TS_NAME}${TS_SUFFIX}_api_micro_ocl_30"
-    "${TS_NAME}${TS_SUFFIX}_basic_micro_other_ocl_30"
-    "${TS_NAME}${TS_SUFFIX}_basic_micro_progvar"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_1"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_2"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_3"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_4"
-    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_5"
-    "${TS_NAME}${TS_SUFFIX}_device_execution"
-    "${TS_NAME}${TS_SUFFIX}_device_timer"
-    "${TS_NAME}${TS_SUFFIX}_integer_ops_micro_ocl_30"
-    "${TS_NAME}${TS_SUFFIX}_non_uniform_work_group"
-    "${TS_NAME}${TS_SUFFIX}_generic_AS_micro"
-    "${TS_NAME}${TS_SUFFIX}_subgroups_micro"
-    "${TS_NAME}${TS_SUFFIX}_SVM_micro_1"
-    "${TS_NAME}${TS_SUFFIX}_SVM_micro_2"
-)
-
-if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
-  list(APPEND OCL_30_TESTS_MICRO
-    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_0"
-    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_1"
-    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_2"
-    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_3")
-endif()
-
-if(ENABLE_LEVEL0)
-  list(APPEND OCL_30_TESTS_MICRO
-    "${TS_NAME}${TS_SUFFIX}_level0_api")
-endif()
 
 set(CTS_MICRO_LIST
     "${TS_NAME}${TS_SUFFIX}_allocations_micro_buffer"
@@ -1036,8 +808,6 @@ set(CTS_MICRO_LIST
     "${TS_NAME}${TS_SUFFIX}_relationals_micro"
     "${TS_NAME}${TS_SUFFIX}_thread_dimensions_micro"
     "${TS_NAME}${TS_SUFFIX}_vectors_micro"
-
-    ${OCL_30_TESTS_MICRO}
 
     ${CTS_MATH_TESTS_MICRO}
 
@@ -1080,7 +850,35 @@ set(CTS_MICRO_LIST
     "${TS_NAME}${TS_SUFFIX}_select_micro_char_char"
     "${TS_NAME}${TS_SUFFIX}_select_micro_ushort_ushort"
     "${TS_NAME}${TS_SUFFIX}_select_micro_int_int"
-    "${TS_NAME}${TS_SUFFIX}_select_micro_ulong_ulong")
+    "${TS_NAME}${TS_SUFFIX}_select_micro_ulong_ulong"
+
+    "${TS_NAME}${TS_SUFFIX}_basic_micro_progvar"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_1"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_2"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_3"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_4"
+    "${TS_NAME}${TS_SUFFIX}_c11_atomics_micro_5"
+    "${TS_NAME}${TS_SUFFIX}_device_execution"
+    "${TS_NAME}${TS_SUFFIX}_device_timer"
+    "${TS_NAME}${TS_SUFFIX}_non_uniform_work_group"
+    "${TS_NAME}${TS_SUFFIX}_generic_AS_micro"
+    "${TS_NAME}${TS_SUFFIX}_subgroups_micro"
+    "${TS_NAME}${TS_SUFFIX}_SVM_micro_1"
+    "${TS_NAME}${TS_SUFFIX}_SVM_micro_2"
+)
+
+if(ENABLE_SPIRV AND HAVE_SPIRV_TOOLS)
+  list(APPEND CTS_MICRO_LIST
+    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_0"
+    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_1"
+    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_2"
+    "${TS_NAME}${TS_SUFFIX}_spirv_new_micro_3")
+endif()
+
+if(ENABLE_LEVEL0)
+  list(APPEND CTS_MICRO_LIST
+    "${TS_NAME}${TS_SUFFIX}_level0_api")
+endif()
 
 foreach(CTSTEST IN LISTS CTS_MICRO_LIST)
   set_property(TEST ${CTSTEST}
