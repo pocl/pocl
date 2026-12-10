@@ -26,7 +26,7 @@ uint get_nvvm_ctaid_y();
 uint get_nvvm_ctaid_z();
 
 size_t _CL_OVERLOADABLE
-get_group_id(unsigned int dimindx)
+POCL_BUILTIN_PREFIX(get_group_id)(unsigned int dimindx)
 {
   switch(dimindx)
     {

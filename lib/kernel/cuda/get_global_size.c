@@ -30,7 +30,7 @@ uint get_nvvm_nctaid_y();
 uint get_nvvm_nctaid_z();
 
 size_t _CL_OVERLOADABLE
-get_global_size(unsigned int dimindx)
+POCL_BUILTIN_PREFIX(get_global_size)(unsigned int dimindx)
 {
   switch(dimindx)
     {

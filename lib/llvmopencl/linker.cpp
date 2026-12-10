@@ -67,6 +67,7 @@ IGNORE_COMPILER_WARNING("-Wunused-parameter")
 #include "EmitPrintf.hh"
 #include "KernelCompilerUtils.h"
 #include "LLVMUtils.h"
+#include "SPIRWrappers.h"
 #include "linker.h"
 
 using namespace llvm;
@@ -1014,6 +1015,12 @@ int link(llvm::Module *Program, const llvm::Module *Lib, std::string &Log,
       DeclaredFunctions.insert(F->getName());
     }
   }
+
+  // Define the SPIR-mangled builtins (called by programs from SPIR-V/SPIR)
+  // which the library doesn't define, as wrappers around the library's
+  // "_cl_" builtins. Adds the called library functions to DeclaredFunctions.
+  if (pocl::generateSPIRWrappers(*Program, *Lib, DeclaredFunctions, Log) < 0)
+    return -1;
 
   // Copy all the globals from lib to program.
   // It probably is faster to just copy them all, than to inspect

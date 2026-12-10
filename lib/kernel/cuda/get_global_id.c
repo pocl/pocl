@@ -38,7 +38,7 @@ extern uint _global_offset_y;
 extern uint _global_offset_z;
 
 size_t _CL_OVERLOADABLE
-get_global_id(unsigned int dimindx)
+POCL_BUILTIN_PREFIX(get_global_id)(unsigned int dimindx)
 {
   switch(dimindx)
     {

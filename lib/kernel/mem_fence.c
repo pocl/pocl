@@ -76,20 +76,21 @@ typedef enum memory_order
 } memory_order;
 
 
-void _CL_OVERLOADABLE barrier (cl_mem_fence_flags flags)
+/* unsigned int, see barrier.c */
+void _CL_OVERLOADABLE POCL_BUILTIN_PREFIX (barrier) (unsigned int flags)
     __attribute__ ((noduplicate));
 
 void _CL_OVERLOADABLE
 POCL_BUILTIN_PREFIX(work_group_barrier) (cl_mem_fence_flags flags) __attribute__ ((noduplicate))
 {
-  barrier (flags);
+  POCL_BUILTIN_PREFIX (barrier) (flags);
 }
 
 void _CL_OVERLOADABLE
 POCL_BUILTIN_PREFIX(work_group_barrier) (cl_mem_fence_flags flags, memory_scope scope)
     __attribute__ ((noduplicate))
 {
-  barrier (flags);
+  POCL_BUILTIN_PREFIX (barrier) (flags);
 }
 
 void _CL_OVERLOADABLE
