@@ -498,6 +498,22 @@ setup_svm_memory_pool (cl_device_id device)
       return 0;
     }
 
+  /* mmap() places the host region on a page boundary, so start both regions
+     at the first host page boundary within the device region for their
+     addresses to match. */
+  size_t page_size = (size_t)sysconf (_SC_PAGESIZE);
+  size_t aligned_start
+      = (ddata->device_svm_region_start_addr + page_size - 1)
+        & ~(page_size - 1);
+  size_t skipped = aligned_start - ddata->device_svm_region_start_addr;
+  if (skipped >= ddata->device_svm_region_size)
+    {
+      POCL_MSG_PRINT_REMOTE ("Device side SVM region too small.\n");
+      return -1;
+    }
+  ddata->device_svm_region_start_addr = aligned_start;
+  ddata->device_svm_region_size -= skipped;
+
   /* This is the first SVM-capable remote device that should handle the
      SVMAllocs. */
   device->svm_allocation_priority = 10;
