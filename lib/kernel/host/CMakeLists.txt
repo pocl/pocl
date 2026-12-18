@@ -345,6 +345,16 @@ if(ENABLE_HOST_CPU_VECTORIZE_BUILTINS) # implies CONFORMANCE=OFF
     )
 endif()  # ENABLE_HOST_CPU_VECTORIZE_BUILTINS
 
+# Without vectorized builtins, take pow and pown from SLEEF instead of libclc.
+# libclc's are too large to be inlined into the work-item loops, so every lane
+# makes a scalar call, while SLEEF's inline and vectorize (17x faster for a
+# loop of pow(x, 1.5f) on a Zen 5 CPU). libclc's trigonometric functions stay,
+# as this SLEEF lacks the argument reduction for large inputs.
+if(NOT ENABLE_HOST_CPU_VECTORIZE_BUILTINS AND NOT ENABLE_CONFORMANCE)
+  list(REMOVE_ITEM SOURCES_WITH_SLEEF libclc-pocl/pow.cl libclc-pocl/pown.cl)
+  list(APPEND SOURCES_WITH_SLEEF sleef-pocl/pow.cl sleef-pocl/pown.cl)
+endif()
+
 # add conformant versions of FP16 builtins from CORE-Math library
 if(HOST_CPU_ENABLE_CL_KHR_FP16)
   # if VECTORIZE_BUILTINS=ON, add only those FP16 functions for which we don't have LLVM builtins

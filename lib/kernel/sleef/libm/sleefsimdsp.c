@@ -1277,7 +1277,21 @@ EXPORT CONST vfloat xpowf(vfloat x, vfloat y) {
 
 EXPORT CONST vfloat xpownf(vfloat x, vmask ym) {
     vint2 y = vcast_vi2_vm(ym);
-    vfloat res = xpowf(x, vcast_vf_vi2(y));
+
+    // as in the scalar version, split y into two floats that represent it
+    // exactly, as vcast_vf_vi2(y) can be inexact for |y| > 2^24
+    vint2 yhi = vand_vi2_vi2_vi2(y, vcast_vi2_i(~0xffff));
+    vfloat yh = vcast_vf_vi2(yhi), yl = vcast_vf_vi2(vsub_vi2_vi2_vi2(y, yhi));
+    vfloat2 l = logkf(vabs_vf_vf(x));
+    vfloat res = expkf(dfadd2_vf2_vf2_vf2(dfmul_vf2_vf2_vf(l, yh), dfmul_vf2_vf2_vf(l, yl)));
+    res = vsel_vf_vo_vf_vf(visnan_vo_vf(res), vcast_vf_f(SLEEF_INFINITYf), res);
+
+    // pown ( ±∞, n ) is ±∞ for odd n > 0, +∞ for even n > 0 and ±0 or +0 for n < 0
+    res = vsel_vf_vo_vf_vf(visinf_vo_vf(x),
+              vsel_vf_vo_vf_vf(vgt_vo_vi2_vi2(y, vcast_vi2_i(0)),
+                               vcast_vf_f(SLEEF_INFINITYf), vcast_vf_f(0.0f)),
+              res);
+    res = vsel_vf_vo_vf_vf(visnan_vo_vf(x), vcast_vf_f(SLEEF_NANf), res);
 
     vint2 is_odd = vand_vi2_vi2_vi2(y, vcast_vi2_i(1));
     vopmask is_odd_o = vgt_vo_vi2_vi2(is_odd, vcast_vi2_i(0));
