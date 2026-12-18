@@ -1086,7 +1086,12 @@ EXPORT CONST float xexpf(float d) {
 }
 
 static INLINE CONST float expkf(Sleef_float2 d) {
-  int q = (int)rintfk((d.x + d.y) * R_LN2f);
+  // keep the conversion to int defined for large and NaN arguments; the
+  // result over- or underflows anyway once |q| exceeds 300
+  float qf = (d.x + d.y) * R_LN2f;
+  qf = qf < 300 ? qf : 300;
+  qf = qf > -300 ? qf : -300;
+  int q = (int)rintfk(qf);
   Sleef_float2 s, t;
   float u;
 
@@ -1199,8 +1204,9 @@ static INLINE CONST Sleef_float2 expk2f(Sleef_float2 d) {
 }
 
 EXPORT CONST float xpowf(float x, float y) {
-  int yisint = (y == (int)y) || (fabsfk(y) >= (float)(1LL << 24));
-  int yisodd = (1 & (int)y) != 0 && yisint && fabsfk(y) < (float)(1LL << 24);
+  // only convert y to int where it fits
+  int yisint = fabsfk(y) >= (float)(1LL << 24) || (fabsfk(y) < (float)(1LL << 24) && y == (int)y);
+  int yisodd = fabsfk(y) < (float)(1LL << 24) && yisint && (1 & (int)y) != 0;
 
   float result = expkf(dfmul_f2_f2_f(logkf(fabsfk(x)), y));
 

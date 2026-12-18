@@ -74,14 +74,17 @@ static INLINE CONST int xispinf(double x) { return x == SLEEF_INFINITY; }
 static INLINE CONST int xisnegzero(double x) { return doubleToRawLongBits(x) == doubleToRawLongBits(-0.0); }
 static INLINE CONST int xisnumber(double x) { return !xisinf(x) && !xisnan(x); }
 
+// only convert d to int where |d| < 2^53, so that the conversions are defined
 static INLINE CONST int xisint(double d) {
+  if (!(fabsk(d) < (double)(1LL << 53))) return fabsk(d) >= (double)(1LL << 53);
   double x = d - (double)(1LL << 31) * (int)(d * (1.0 / (1LL << 31)));
-  return (x == (int)x) || (fabsk(d) >= (double)(1LL << 53));
+  return x == (int)x;
 }
 
 static INLINE CONST int xisodd(double d) {
+  if (!(fabsk(d) < (double)(1LL << 53))) return 0;
   double x = d - (double)(1LL << 31) * (int)(d * (1.0 / (1LL << 31)));
-  return (1 & (int)x) != 0 && fabsk(d) < (double)(1LL << 53);
+  return (1 & (int)x) != 0;
 }
 
 static INLINE CONST double pow2i(int q) {
@@ -1417,7 +1420,12 @@ EXPORT CONST double xlog_u1(double d) {
 }
 
 static INLINE CONST double expk(Sleef_double2 d) {
-  int q = (int)rintk((d.x + d.y) * R_LN2);
+  // keep the conversion to int defined for large and NaN arguments; the
+  // result over- or underflows anyway once |q| exceeds 3000
+  double qd = (d.x + d.y) * R_LN2;
+  qd = qd < 3000 ? qd : 3000;
+  qd = qd > -3000 ? qd : -3000;
+  int q = (int)rintk(qd);
   Sleef_double2 s, t;
   double u;
 
