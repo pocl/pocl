@@ -1217,7 +1217,19 @@ EXPORT CONST float xpowf(float x, float y) {
 }
 
 EXPORT CONST float xpownf(float x, int y) {
-  return xpowf(x, (float)y);
+  // (float)y can be inexact for |y| > 2^24: multiply the logarithm by the sum of
+  // two floats that represent y exactly, and take the parity from y itself
+  float yh = (float)(y & ~0xffff), yl = (float)(y & 0xffff);
+  Sleef_float2 l = logkf(fabsfk(x));
+  float result = expkf(dfadd2_f2_f2_f2(dfmul_f2_f2_f(l, yh), dfmul_f2_f2_f(l, yl)));
+
+  result = xisnanf(result) ? SLEEF_INFINITYf : result;
+  if (xisinff(x) || x == 0) result = ((y < 0) ^ (x == 0)) ? 0 : SLEEF_INFINITYf;
+  if (xisnanf(x)) result = SLEEF_NANf;
+  if (y & 1) result = mulsignf(result, x);
+  if (y == 0) result = 1;
+
+  return result;
 }
 
 EXPORT CONST float xpowrf(float x, float y) {
