@@ -1454,7 +1454,7 @@ EXPORT CONST double xpow(double x, double y) {
 
   Sleef_double2 d = ddmul_d2_d2_d(logk(fabsk(x)), y);
   double result = expk(d);
-  if (d.x > 709.78271114955742909217217426) result = SLEEF_INFINITY;
+  if (d.x > 709.782712893383996732223) result = SLEEF_INFINITY; // log(DBL_MAX)
 
   result = xisnan(result) ? SLEEF_INFINITY : result;
   result *= (x > 0 ? 1 : (!yisint ? SLEEF_NAN : (yisodd ? -1 : 1)));
