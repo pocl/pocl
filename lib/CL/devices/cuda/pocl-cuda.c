@@ -1229,12 +1229,18 @@ pocl_cuda_submit_copy_p2p (CUstream stream, cl_device_id src_device,
   CUDA_CHECK_ABORT (result, "cuMemcpyPeerAsync");
 }
 
-/* The Y and Z origins are folded into the base pointers, because cuMemcpy3D
-   requires Y + Height <= srcHeight / dstHeight (slice pitch / row pitch).
-   With the default slice pitch (region[1] * row_pitch), any Y origin > 0
-   would fail with CUDA_ERROR_INVALID_VALUE. */
-#define POCL_CUDA_RECT_OFFSET(origin, row_pitch, slice_pitch)                 \
-  ((origin)[2] * (slice_pitch) + (origin)[1] * (row_pitch))
+/* Byte offset of the Y and Z origin of a rect copy. The rect copies fold it
+   into the base pointers and leave srcY/srcZ/dstY/dstZ at 0, because
+   cuMemcpy3D requires srcY + Height <= srcHeight and dstY + Height <=
+   dstHeight, where srcHeight/dstHeight is slice pitch / row pitch. With the
+   default slice pitch (region[1] * row_pitch), any Y origin > 0 would fail
+   with CUDA_ERROR_INVALID_VALUE. */
+static size_t
+pocl_cuda_rect_offset (const size_t *origin, size_t row_pitch,
+                       size_t slice_pitch)
+{
+  return origin[2] * slice_pitch + origin[1] * row_pitch;
+}
 
 void
 pocl_cuda_submit_read_rect (CUstream stream, void *__restrict__ const host_ptr,
@@ -1257,7 +1263,7 @@ pocl_cuda_submit_read_rect (CUstream stream, void *__restrict__ const host_ptr,
 
   params.dstMemoryType = CU_MEMORYTYPE_HOST;
   params.dstHost = (char *)host_ptr
-                   + POCL_CUDA_RECT_OFFSET (host_origin, host_row_pitch,
+                   + pocl_cuda_rect_offset (host_origin, host_row_pitch,
                                             host_slice_pitch);
   params.dstXInBytes = host_origin[0];
   params.dstPitch = host_row_pitch;
@@ -1265,7 +1271,7 @@ pocl_cuda_submit_read_rect (CUstream stream, void *__restrict__ const host_ptr,
 
   params.srcMemoryType = CU_MEMORYTYPE_DEVICE;
   params.srcDevice = (CUdeviceptr)device_ptr
-                     + POCL_CUDA_RECT_OFFSET (buffer_origin, buffer_row_pitch,
+                     + pocl_cuda_rect_offset (buffer_origin, buffer_row_pitch,
                                               buffer_slice_pitch);
   params.srcXInBytes = buffer_origin[0];
   params.srcPitch = buffer_row_pitch;
@@ -1297,7 +1303,7 @@ pocl_cuda_submit_write_rect (CUstream stream,
 
   params.srcMemoryType = CU_MEMORYTYPE_HOST;
   params.srcHost = (const char *)host_ptr
-                   + POCL_CUDA_RECT_OFFSET (host_origin, host_row_pitch,
+                   + pocl_cuda_rect_offset (host_origin, host_row_pitch,
                                             host_slice_pitch);
   params.srcXInBytes = host_origin[0];
   params.srcPitch = host_row_pitch;
@@ -1305,7 +1311,7 @@ pocl_cuda_submit_write_rect (CUstream stream,
 
   params.dstMemoryType = CU_MEMORYTYPE_DEVICE;
   params.dstDevice = (CUdeviceptr)device_ptr
-                     + POCL_CUDA_RECT_OFFSET (buffer_origin, buffer_row_pitch,
+                     + pocl_cuda_rect_offset (buffer_origin, buffer_row_pitch,
                                               buffer_slice_pitch);
   params.dstXInBytes = buffer_origin[0];
   params.dstPitch = buffer_row_pitch;
@@ -1337,14 +1343,14 @@ pocl_cuda_submit_copy_rect (CUstream stream,
   params.Depth = region[2];
 
   params.srcDevice = (CUdeviceptr)src_ptr
-                     + POCL_CUDA_RECT_OFFSET (src_origin, src_row_pitch,
+                     + pocl_cuda_rect_offset (src_origin, src_row_pitch,
                                               src_slice_pitch);
   params.srcXInBytes = src_origin[0];
   params.srcPitch = src_row_pitch;
   params.srcHeight = src_slice_pitch / src_row_pitch;
 
   params.dstDevice = (CUdeviceptr)dst_ptr
-                     + POCL_CUDA_RECT_OFFSET (dst_origin, dst_row_pitch,
+                     + pocl_cuda_rect_offset (dst_origin, dst_row_pitch,
                                               dst_slice_pitch);
   params.dstXInBytes = dst_origin[0];
   params.dstPitch = dst_row_pitch;
