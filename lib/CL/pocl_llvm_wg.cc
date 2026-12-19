@@ -198,6 +198,9 @@ createVecLibTLII([[maybe_unused]] llvm::Triple DevTriple,
 #ifdef ENABLE_HOST_CPU_VECTORIZE_SVML
                                     driver::VectorLibrary::SVML);
 #endif
+#ifdef ENABLE_HOST_CPU_VECTORIZE_DARWIN_LIBSYSTEM_M
+                                    driver::VectorLibrary::Darwin_libsystem_m);
+#endif
 #endif
   return nullptr;
 }
@@ -211,7 +214,9 @@ createVecLibTLII([[maybe_unused]] llvm::Triple DevTriple,
    call every variant the vectorizer may pick; otherwise only codegen maps
    vector intrinsics to the library. libmvec is only allowed on x86: LLVM's
    AArch64 libmvec table has variants (two-lane float) that SLEEF's gnuabi
-   build, a common stand-in, doesn't export. */
+   build, a common stand-in, doesn't export. LLVM's Darwin_libsystem_m table
+   only has 128-bit variants, which need no CPU feature check, and the macOS
+   SDK declares all of them from macOS 10.13 on. */
 static TargetLibraryInfoImpl *
 createOptVecLibTLII([[maybe_unused]] TargetMachine *TM,
                     [[maybe_unused]] cl_device_type DevType) {
@@ -219,9 +224,9 @@ createOptVecLibTLII([[maybe_unused]] TargetMachine *TM,
   if (TM == nullptr)
     return nullptr;
 #if LLVM_MAJOR >= 23
-  const MCSubtargetInfo &STI = TM->getMCSubtargetInfo();
+  [[maybe_unused]] const MCSubtargetInfo &STI = TM->getMCSubtargetInfo();
 #else
-  const MCSubtargetInfo &STI = *TM->getMCSubtargetInfo();
+  [[maybe_unused]] const MCSubtargetInfo &STI = *TM->getMCSubtargetInfo();
 #endif
   const llvm::Triple &T = TM->getTargetTriple();
   bool Callable = false;
@@ -231,6 +236,8 @@ createOptVecLibTLII([[maybe_unused]] TargetMachine *TM,
   Callable = T.isAArch64() && !STI.checkFeatures("+sve");
 #elif defined(ENABLE_HOST_CPU_VECTORIZE_SVML)
   Callable = T.isX86() && STI.checkFeatures("+avx512f");
+#elif defined(ENABLE_HOST_CPU_VECTORIZE_DARWIN_LIBSYSTEM_M)
+  Callable = T.isOSDarwin();
 #endif
   if (Callable)
     return createVecLibTLII(T, DevType);

@@ -1,16 +1,16 @@
 # test autovectorization of builtins
 #
 # With a vector math library, the loop vectorizer may call its vector
-# variants (_ZGV* for libmvec and SLEEF, __svml_* for SVML) directly
-# instead of emitting vector intrinsics; a call of either means the builtin
-# was vectorized. (Vector library declarations alone don't: they are added
-# even when the calls stay scalar.)
+# variants (_ZGV* for libmvec and SLEEF, __svml_* for SVML, _simd_* for
+# Darwin's libsystem_m) directly instead of emitting vector intrinsics. A
+# variant or intrinsic call means the builtin was vectorized. (Vector library
+# declarations alone don't: they are added even when the calls stay scalar.)
 
-# CHECK-DAG: call {{.*}}{{@llvm\.sin\.v|@_ZGV[A-Za-z0-9]+_sinf\(|@__svml_sinf[0-9]+\(}}
-# CHECK-DAG: call {{.*}}{{@llvm\.cos\.v|@_ZGV[A-Za-z0-9]+_cosf\(|@__svml_cosf[0-9]+\(}}
+# CHECK-DAG: call {{.*}}{{@llvm\.sin\.v|@_ZGV[A-Za-z0-9]+_sinf\(|@__svml_sinf[0-9]+\(|@_simd_sin_f4\(}}
+# CHECK-DAG: call {{.*}}{{@llvm\.cos\.v|@_ZGV[A-Za-z0-9]+_cosf\(|@__svml_cosf[0-9]+\(|@_simd_cos_f4\(}}
 # CHECK-DAG: call {{.*}}{{@llvm\.log2\.v|@_ZGV[A-Za-z0-9]+_log2f\(|@__svml_log2f[0-9]+\(}}
-# CHECK-DAG: call {{.*}}{{@llvm\.pow\.v|@_ZGV[A-Za-z0-9]+_powf\(|@__svml_powf[0-9]+\(}}
-# CHECK-DAG: call {{.*}}{{@llvm\.exp\.v|@_ZGV[A-Za-z0-9]+_expf\(|@__svml_expf[0-9]+\(}}
+# CHECK-DAG: call {{.*}}{{@llvm\.pow\.v|@_ZGV[A-Za-z0-9]+_powf\(|@__svml_powf[0-9]+\(|@_simd_pow_f4\(}}
+# CHECK-DAG: call {{.*}}{{@llvm\.exp\.v|@_ZGV[A-Za-z0-9]+_expf\(|@__svml_expf[0-9]+\(|@_simd_exp_f4\(}}
 # CHECK-DAG: call {{.*}}{{@llvm\.exp2\.v|@_ZGV[A-Za-z0-9]+_exp2f\(|@__svml_exp2f[0-9]+\(}}
 # CHECK-DAG: llvm.fabs.v
 # CHECK-DAG: llvm.fma.v
@@ -22,7 +22,7 @@
 # CHECK-DAG: llvm.round.v
 # CHECK-DAG: llvm.sqrt.v
 # CHECK-DAG: llvm.ceil.v
-# CHECK-DAG: call {{.*}}{{@llvm\.tan\.v|@_ZGV[A-Za-z0-9]+_tanf\(|@__svml_tanf[0-9]+\(}}
+# CHECK-DAG: call {{.*}}{{@llvm\.tan\.v|@_ZGV[A-Za-z0-9]+_tanf\(|@__svml_tanf[0-9]+\(|@_simd_tan_f4\(}}
 # CHECK-DAG: llvm.powi.v
 # CHECK-DAG: llvm.floor.v
 # CHECK-DAG: llvm.trunc.v
