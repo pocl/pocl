@@ -20,6 +20,12 @@ CMake changes
   replaced the host application's handler. CPU devices on x86 now always avoid
   integer division exceptions with an LLVM pass. Program binaries built for
   CPU devices by earlier versions have to be rebuilt.
+* Added an `ENABLE_HOST_CPU_VECTORIZE_DARWIN_LIBSYSTEM_M` option, which lets
+  CPU devices on macOS use the vector math functions of libsystem_m to
+  implement some of the math builtins, like the SLEEF, libmvec and SVML
+  options do. It needs LLVM 19 or newer, `ENABLE_CONFORMANCE=OFF` and those
+  three options OFF. It is off by default, since `pown` then uses LLVM's
+  `powi`, which is less accurate for large exponents.
 
 ==========================
 Runtime fixes & features
