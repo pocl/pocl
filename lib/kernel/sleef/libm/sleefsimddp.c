@@ -1608,7 +1608,7 @@ EXPORT CONST vdouble xpow(vdouble x, vdouble y) {
 
   vdouble2 d = ddmul_vd2_vd2_vd(logk(vabs_vd_vd(x)), y);
   vdouble result = expk(d);
-  result = vsel_vd_vo_vd_vd(vgt_vo_vd_vd(d.x, vcast_vd_d(709.78271114955742909217217426)), vcast_vd_d(SLEEF_INFINITY), result);
+  result = vsel_vd_vo_vd_vd(vgt_vo_vd_vd(d.x, vcast_vd_d(709.782712893383996732223)), vcast_vd_d(SLEEF_INFINITY), result);
 
   result = vmul_vd_vd_vd(result,
        vsel_vd_vo_vd_vd(vgt_vo_vd_vd(x, vcast_vd_d(0)),
