@@ -68,6 +68,9 @@ Runtime fixes & features
   `CL_COMMAND_BUFFER_CAPABILITY_SIMULTANEOUS_USE_KHR` command-buffer capability
   for remote devices, which forwarded them from the server's device but did
   not support them.
+* When a command is terminated by an error, the callbacks registered with
+  `clSetEventCallback` now get the error code instead of the status they were
+  registered for.
 
 ===========================
 Driver-specific features

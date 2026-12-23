@@ -2464,7 +2464,8 @@ process_event_cb (pocl_async_callback_item *it)
       assert ((cb->trigger_status == it->data.event_cb.status)
               || (cb->trigger_status == CL_COMPLETE
                   && it->data.event_cb.status < CL_COMPLETE));
-      cb->callback_function (event, cb->trigger_status, cb->user_data);
+      /* If the command failed, this is the error code. */
+      cb->callback_function (event, it->data.event_cb.status, cb->user_data);
       free (cb);
       cb = next_cb;
     }

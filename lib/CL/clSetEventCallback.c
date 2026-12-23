@@ -51,9 +51,12 @@ POname(clSetEventCallback) (cl_event     event ,
          where pocl_event_cb_push retains before queuing the callback and
          process_event_cb releases after it runs. */
       POCL_RETAIN_OBJECT_UNLOCKED (event);
+      /* If the command failed, the callback gets the error code instead of the
+         status it was registered for. */
+      cl_int status
+        = event->status < CL_COMPLETE ? event->status : cb_ptr->trigger_status;
       POCL_UNLOCK_OBJ (event);
-      cb_ptr->callback_function (event, cb_ptr->trigger_status,
-                                 cb_ptr->user_data);
+      cb_ptr->callback_function (event, status, cb_ptr->user_data);
       free (cb_ptr);
       POname (clReleaseEvent) (event);
     }

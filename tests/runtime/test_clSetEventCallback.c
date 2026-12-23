@@ -83,6 +83,75 @@ void callback_function(cl_event event,
   return;
 }
 
+/* Stores the status that the callback got to user_data. */
+static void CL_CALLBACK
+store_status (cl_event event, cl_int event_command_status, void *user_data)
+{
+  LOCK;
+  *(cl_int *)user_data = event_command_status;
+  UNLOCK;
+}
+
+/* When a command is terminated by an error, its callbacks must get the error
+ * code instead of the status they were registered for. */
+static int
+test_error_status (cl_context context, cl_command_queue queue)
+{
+  /* CL_QUEUED is never passed to a callback, use it for "not called". */
+  cl_int before = CL_QUEUED, dependent = CL_QUEUED;
+  cl_int after = CL_QUEUED, after_running = CL_QUEUED;
+  cl_int marker_status = CL_QUEUED;
+  cl_event user_event = NULL, marker = NULL;
+  cl_int err;
+  int i, all_called = 0;
+
+  user_event = clCreateUserEvent (context, &err);
+  CHECK_OPENCL_ERROR_IN ("clCreateUserEvent");
+  CHECK_CL_ERROR (
+    clEnqueueMarkerWithWaitList (queue, 1, &user_event, &marker));
+  CHECK_CL_ERROR (clFlush (queue));
+
+  /* registered before the event fails */
+  CHECK_CL_ERROR (
+    clSetEventCallback (user_event, CL_COMPLETE, store_status, &before));
+  CHECK_CL_ERROR (
+    clSetEventCallback (marker, CL_COMPLETE, store_status, &dependent));
+
+  CHECK_CL_ERROR (clSetUserEventStatus (user_event, CL_OUT_OF_RESOURCES));
+
+  /* registered when the event has already failed */
+  CHECK_CL_ERROR (
+    clSetEventCallback (user_event, CL_COMPLETE, store_status, &after));
+  CHECK_CL_ERROR (
+    clSetEventCallback (user_event, CL_RUNNING, store_status, &after_running));
+
+  for (i = 0; i < 10 && !all_called; ++i)
+    {
+      if (i > 0)
+        sleep (1);
+      LOCK;
+      all_called = before != CL_QUEUED && dependent != CL_QUEUED
+                   && after != CL_QUEUED && after_running != CL_QUEUED;
+      UNLOCK;
+    }
+  TEST_ASSERT (all_called);
+
+  CHECK_CL_ERROR (clGetEventInfo (marker, CL_EVENT_COMMAND_EXECUTION_STATUS,
+                                  sizeof (marker_status), &marker_status,
+                                  NULL));
+  TEST_ASSERT (marker_status < 0);
+
+  TEST_ASSERT (before == CL_OUT_OF_RESOURCES);
+  TEST_ASSERT (dependent == marker_status);
+  TEST_ASSERT (after == CL_OUT_OF_RESOURCES);
+  TEST_ASSERT (after_running == CL_OUT_OF_RESOURCES);
+
+  CHECK_CL_ERROR (clReleaseEvent (marker));
+  CHECK_CL_ERROR (clReleaseEvent (user_event));
+
+  return EXIT_SUCCESS;
+}
+
 /* TODO this test relied on output of printf() from kernel
  * appearing in specific order WRT event state callbacks,
  * which is likely UB. OpenCL states printf()
@@ -174,6 +243,8 @@ int main()
     }
 
   CHECK_CL_ERROR (clReleaseEvent (an_event));
+
+  TEST_ASSERT (test_error_status (context, queue) == EXIT_SUCCESS);
 
   CHECK_CL_ERROR (clReleaseCommandQueue (queue));
   CHECK_CL_ERROR (clReleaseMemObject (inputBuffer));
