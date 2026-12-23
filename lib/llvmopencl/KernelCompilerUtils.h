@@ -41,29 +41,29 @@
 // -o - some.cl' to generate MSVC-mangled symbols.
 
 // The name of the mangled get_global_id() builtin function.
-#define GID_BUILTIN_NAME "?get_global_id@@$$J0YAKI@Z"
+#define GID_BUILTIN_NAME "?_cl_get_global_id@@$$J0YAKI@Z"
 // The name of the mangled get_global_size() builtin function.
-#define GS_BUILTIN_NAME "?get_local_size@@$$J0YAKI@Z"
+#define GS_BUILTIN_NAME "?_cl_get_global_size@@$$J0YAKI@Z"
 // The name of the mangled get_group_id() builtin function.
-#define GROUP_ID_BUILTIN_NAME "?get_group_id@@$$J0YAKI@Z"
+#define GROUP_ID_BUILTIN_NAME "?_cl_get_group_id@@$$J0YAKI@Z"
 // The name of the mangled get_local_id() builtin function.
-#define LID_BUILTIN_NAME "?get_local_id@@$$J0YAKI@Z"
+#define LID_BUILTIN_NAME "?_cl_get_local_id@@$$J0YAKI@Z"
 // The name of the mangled get_local_size() builtin function.
-#define LS_BUILTIN_NAME "?get_local_size@@$$J0YAKI@Z"
+#define LS_BUILTIN_NAME "?_cl_get_local_size@@$$J0YAKI@Z"
 // The name of the mangled get_local_size() builtin function.
-#define GOFF_BUILTIN_NAME "?get_global_offset@@$$J0YAKI@Z"
+#define GOFF_BUILTIN_NAME "?_cl_get_global_offset@@$$J0YAKI@Z"
 // The name of the mangled get_enqueued_local_size() builtin function.
-#define ENQUEUE_LS_BUILTIN_NAME "?get_enqueued_local_size@@$$J0YAKI@Z"
+#define ENQUEUE_LS_BUILTIN_NAME "?_cl_get_enqueued_local_size@@$$J0YAKI@Z"
 // The name of the mangled get_num_groups() builtin function.
-#define NGROUPS_BUILTIN_NAME "?get_num_groups@@$$J0YAKI@Z"
+#define NGROUPS_BUILTIN_NAME "?_cl_get_num_groups@@$$J0YAKI@Z"
 // The name of the mangled get_work_dim() builtin function.
-#define WDIM_BUILTIN_NAME "?get_work_dim@@$$J0YAIXZ"
+#define WDIM_BUILTIN_NAME "?_cl_get_work_dim@@$$J0YAIXZ"
 // The name of the mangled get_global_linear_id() builtin function.
-#define GLID_BUILTIN_NAME "?get_global_linear_id@@$$J0YAKXZ"
+#define GLID_BUILTIN_NAME "?_cl_get_global_linear_id@@$$J0YAKXZ"
 // The name of the mangled get_local_linear_id() builtin function.
-#define LLID_BUILTIN_NAME "?get_local_linear_id@@$$J0YAKXZ"
+#define LLID_BUILTIN_NAME "?_cl_get_local_linear_id@@$$J0YAKXZ"
 // The name of the mangled barrier() function.
-#define BARRIER_BUILTIN_NAME "?barrier@@$$J0YAXI@Z"
+#define BARRIER_BUILTIN_NAME "?_cl_barrier@@$$J0YAXI@Z"
 
 #else
 // Assuming Itanium mangling.
@@ -71,29 +71,29 @@
 // -o - some.cl' to generate Itanium-mangled symbols.
 
 // The name of the mangled get_global_id() builtin function.
-#define GID_BUILTIN_NAME "_Z13get_global_idj"
+#define GID_BUILTIN_NAME "_Z17_cl_get_global_idj"
 // The name of the mangled get_global_size() builtin function.
-#define GS_BUILTIN_NAME "_Z15get_global_sizej"
+#define GS_BUILTIN_NAME "_Z19_cl_get_global_sizej"
 // The name of the mangled get_group_id() builtin function.
-#define GROUP_ID_BUILTIN_NAME "_Z12get_group_idj"
+#define GROUP_ID_BUILTIN_NAME "_Z16_cl_get_group_idj"
 // The name of the mangled get_local_id() builtin function.
-#define LID_BUILTIN_NAME "_Z12get_local_idj"
+#define LID_BUILTIN_NAME "_Z16_cl_get_local_idj"
 // The name of the mangled get_local_size() builtin function.
-#define LS_BUILTIN_NAME "_Z14get_local_sizej"
+#define LS_BUILTIN_NAME "_Z18_cl_get_local_sizej"
 // The name of the mangled get_local_size() builtin function.
-#define GOFF_BUILTIN_NAME "_Z17get_global_offsetj"
+#define GOFF_BUILTIN_NAME "_Z21_cl_get_global_offsetj"
 // The name of the mangled get_enqueued_local_size() builtin function.
-#define ENQUEUE_LS_BUILTIN_NAME "_Z23get_enqueued_local_sizej"
+#define ENQUEUE_LS_BUILTIN_NAME "_Z27_cl_get_enqueued_local_sizej"
 // The name of the mangled get_num_groups() builtin function.
-#define NGROUPS_BUILTIN_NAME "_Z14get_num_groupsj"
+#define NGROUPS_BUILTIN_NAME "_Z18_cl_get_num_groupsj"
 // The name of the mangled get_work_dim() builtin function.
-#define WDIM_BUILTIN_NAME "_Z12get_work_dimv"
+#define WDIM_BUILTIN_NAME "_Z16_cl_get_work_dimv"
 // The name of the mangled get_global_linear_id() builtin function.
-#define GLID_BUILTIN_NAME "_Z20get_global_linear_idv"
+#define GLID_BUILTIN_NAME "_Z24_cl_get_global_linear_idv"
 // The name of the mangled get_local_linear_id() builtin function.
-#define LLID_BUILTIN_NAME "_Z19get_local_linear_idv"
+#define LLID_BUILTIN_NAME "_Z23_cl_get_local_linear_idv"
 // The name of the mangled barrier() function.
-#define BARRIER_BUILTIN_NAME "_Z7barrierj"
+#define BARRIER_BUILTIN_NAME "_Z11_cl_barrierj"
 #endif
 
 namespace PoCLMDKind {

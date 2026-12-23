@@ -75,6 +75,7 @@ jobs:
             llvmdev=${{ matrix.llvm_version }}
             clangdev=${{ matrix.llvm_version }}
             lld=${{ matrix.llvm_version }}
+            llvm-spirv=${{ matrix.llvm_version }}
             libxml2-devel
             khronos-opencl-icd-loader
             ninja
@@ -122,7 +123,7 @@ jobs:
               -DENABLE_ICD=${{ matrix.enable_icd }} ^
               -DENABLE_LLVM=ON ^
               -DENABLE_LOADABLE_DRIVERS=${{ matrix.shared_libs }} ^
-              -DSTATIC_LLVM=ON ^
+              -DSTATIC_LLVM=ON -DENABLE_SPIRV=ON ^
               -DENABLE_TESTS=${{ matrix.shared_libs }} ^
               -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL ^
               -DBUILD_SHARED_LIBS=${{ matrix.shared_libs }} ^

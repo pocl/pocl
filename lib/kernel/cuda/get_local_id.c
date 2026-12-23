@@ -26,7 +26,7 @@ uint get_nvvm_tid_y();
 uint get_nvvm_tid_z();
 
 size_t _CL_OVERLOADABLE
-get_local_id(unsigned int dimindx)
+POCL_BUILTIN_PREFIX(get_local_id)(unsigned int dimindx)
 {
   switch(dimindx)
     {

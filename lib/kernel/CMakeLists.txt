@@ -43,7 +43,7 @@ atan2pi.cl
 atanh.cl
 atanpi.cl
 atomics.cl
-barrier.ll
+barrier.c
 bitselect.cl
 cbrt.cl
 ceil.cl

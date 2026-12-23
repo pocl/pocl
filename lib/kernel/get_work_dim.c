@@ -24,7 +24,7 @@
 extern const unsigned int _work_dim;
 
 uint _CL_OVERLOADABLE _CL_READNONE _CL_OPTNONE
-get_work_dim (void)
+POCL_BUILTIN_PREFIX (get_work_dim) (void)
 {
   return _work_dim;
 }

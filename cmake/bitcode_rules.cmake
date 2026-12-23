@@ -40,12 +40,18 @@ function(compile_c_to_bc FILENAME SUBDIR BC_FILE_LIST)
       set(FULL_F_PATH "${CMAKE_SOURCE_DIR}/lib/kernel/${FILENAME}")
     endif()
 
+    set(EXTRA_FLAGS)
+    if(FILENAME STREQUAL "barrier.c")
+      # for __identifier("pocl.barrier")
+      list(APPEND EXTRA_FLAGS "-fms-extensions")
+    endif()
+
     add_custom_command( OUTPUT "${BC_FILE}"
         DEPENDS "${FULL_F_PATH}"
         "${CMAKE_SOURCE_DIR}/include/pocl_types.h"
         "${CMAKE_SOURCE_DIR}/include/_kernel_c.h"
         COMMAND "${HOST_CLANG}" ${CLANG_FLAGS} ${DEVICE_CL_FLAGS}
-        ${KERNEL_C_FLAGS} "-O0" "-o" "${BC_FILE}" "-c" "${FULL_F_PATH}"
+        ${KERNEL_C_FLAGS} ${EXTRA_FLAGS} "-O0" "-o" "${BC_FILE}" "-c" "${FULL_F_PATH}"
         "-I${CMAKE_SOURCE_DIR}/include"
         "-include" "${CMAKE_SOURCE_DIR}/include/_kernel_c.h"
         COMMENT "Building C to LLVM bitcode ${BC_FILE}"
@@ -83,6 +89,7 @@ function(compile_cl_to_bc FILENAME SUBDIR BC_FILE_LIST EXTRA_CONFIG)
 
     set(DEPENDLIST
           "${CMAKE_SOURCE_DIR}/include/_kernel.h"
+          "${CMAKE_SOURCE_DIR}/include/_builtin_renames.h"
           "${CMAKE_SOURCE_DIR}/include/_kernel_c.h"
           "${CMAKE_SOURCE_DIR}/include/pocl_types.h")
     set(INCLUDELIST
