@@ -77,7 +77,7 @@ set(PROGRAMS_TO_BUILD test_barrier_between_for_loops test_early_return
   test_issue_1525 test_issue_1608 test_issue_1826 test_builtin_regression
   test_mem_host_ptr_issue test_issue_1962 test_issue_2005
   test_global_atomics test_large_stack_frame test_linear_filter_border
-  test_rect_copy_null test_trig_lane_mix
+  test_rect_copy_null test_rect_copy_origin test_trig_lane_mix
 )
 if(UNIX)
   list(APPEND PROGRAMS_TO_BUILD test_issue_2174)
@@ -126,6 +126,8 @@ add_test_pocl(NAME "regression/test_issue_1435" COMMAND "test_issue_1435")
 add_test_pocl(NAME "regression/test_linear_filter_border" COMMAND "test_linear_filter_border")
 
 add_test_pocl(NAME "regression/test_rect_copy_null" COMMAND "test_rect_copy_null")
+
+add_test_pocl(NAME "regression/test_rect_copy_origin" COMMAND "test_rect_copy_origin")
 
 # fails on windows/MinGW with "access violation"
 add_test_pocl(NAME "regression/test_issue_1525" LABELS "mingw_fail;win_fail"
@@ -446,6 +448,7 @@ set_property(TEST
 
 set_property(TEST
    "regression/case_with_multiple_variable_length_loops_and_a_barrier_in_one_loopvec"
+   "regression/test_rect_copy_origin_loopvec"
   APPEND PROPERTY LABELS "cuda")
 
 # Label tests that work with HSA runtime with native kernel compilation

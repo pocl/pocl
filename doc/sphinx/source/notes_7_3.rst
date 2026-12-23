@@ -88,6 +88,9 @@ CUDA driver
 * SM 10.0 and later (``POCL_CUDA_GPU_ARCH=sm_100`` and newer) get the PTX
   version they need (8.6 to 9.0) with CUDA 12.7 and later; SM 8.x and 9.0
   keep PTX 8.0.
+* ``clEnqueue{Read,Write,Copy}BufferRect`` no longer abort with
+  ``CUDA_ERROR_INVALID_VALUE`` when the Y origin is not 0 and the slice pitch
+  is 0 (default) or otherwise smaller than (Y origin + height) * row pitch.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Remote driver
