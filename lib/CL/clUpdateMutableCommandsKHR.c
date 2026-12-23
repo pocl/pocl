@@ -23,7 +23,84 @@
 
 #include "pocl_cl.h"
 #include "pocl_cmdbuf.h"
+#include "pocl_shared.h"
 #include "pocl_util.h"
+
+typedef struct
+{
+  size_t global_offset[3];
+  size_t local_size[3];
+  size_t num_groups[3];
+  int local_size_specified;
+} pocl_ndrange_update;
+
+static cl_int
+pocl_check_dispatch_config (cl_command_buffer_khr command_buffer,
+                            cl_command_buffer_update_type_khr config_type,
+                            const void *config,
+                            pocl_ndrange_update *update)
+{
+  POCL_RETURN_ERROR_COND (
+    (config_type != CL_STRUCTURE_TYPE_MUTABLE_DISPATCH_CONFIG_KHR),
+    CL_INVALID_VALUE);
+  POCL_RETURN_ERROR_COND ((config == NULL), CL_INVALID_VALUE);
+
+  const cl_mutable_dispatch_config_khr *cfg = config;
+  _cl_command_node *cmd = cfg->command;
+  POCL_RETURN_ERROR_COND ((cmd == NULL || cmd->cmd_buffer != command_buffer
+                           || cmd->type != CL_COMMAND_NDRANGE_KERNEL),
+                          CL_INVALID_MUTABLE_COMMAND_KHR);
+
+  _cl_command_run *run = &cmd->command.run;
+  cl_mutable_dispatch_fields_khr fields = run->updatable_fields;
+
+  POCL_RETURN_ERROR_COND (
+    (cfg->work_dim != 0 && cfg->work_dim != run->pc.work_dim),
+    CL_INVALID_OPERATION);
+  POCL_RETURN_ERROR_COND (((cfg->num_args > 0 || cfg->num_svm_args > 0)
+                           && !(fields & CL_MUTABLE_DISPATCH_ARGUMENTS_KHR)),
+                          CL_INVALID_OPERATION);
+  POCL_RETURN_ERROR_COND (
+    (cfg->num_exec_infos > 0 && !(fields & CL_MUTABLE_DISPATCH_EXEC_INFO_KHR)),
+    CL_INVALID_OPERATION);
+  POCL_RETURN_ERROR_COND (
+    (cfg->global_work_offset != NULL
+     && !(fields & CL_MUTABLE_DISPATCH_GLOBAL_OFFSET_KHR)),
+    CL_INVALID_OPERATION);
+  POCL_RETURN_ERROR_COND ((cfg->global_work_size != NULL
+                           && !(fields & CL_MUTABLE_DISPATCH_GLOBAL_SIZE_KHR)),
+                          CL_INVALID_OPERATION);
+  POCL_RETURN_ERROR_COND ((cfg->local_work_size != NULL
+                           && !(fields & CL_MUTABLE_DISPATCH_LOCAL_SIZE_KHR)),
+                          CL_INVALID_OPERATION);
+  POCL_RETURN_ERROR_COND (((cfg->arg_list == NULL) != (cfg->num_args == 0)),
+                          CL_INVALID_VALUE);
+  POCL_RETURN_ERROR_COND (
+    ((cfg->arg_svm_list == NULL) != (cfg->num_svm_args == 0)),
+    CL_INVALID_VALUE);
+  POCL_RETURN_ERROR_COND (
+    ((cfg->exec_info_list == NULL) != (cfg->num_exec_infos == 0)),
+    CL_INVALID_VALUE);
+
+  cl_device_id dev = cmd->device
+                       ? cmd->device
+                       : command_buffer->queues[cmd->queue_idx]->device;
+
+  size_t global_size[3];
+  for (unsigned i = 0; i < 3; ++i)
+    global_size[i] = run->pc.num_groups[i] * run->pc.local_size[i];
+
+  const size_t *local_size = cfg->local_work_size;
+  if (local_size == NULL && run->local_size_specified)
+    local_size = run->pc.local_size;
+  update->local_size_specified = (local_size != NULL);
+
+  return pocl_kernel_calc_wg_size (
+    pocl_real_dev (dev), run->kernel, cmd->program_device_i, run->pc.work_dim,
+    cfg->global_work_offset ? cfg->global_work_offset : run->pc.global_offset,
+    cfg->global_work_size ? cfg->global_work_size : global_size, local_size,
+    update->global_offset, update->local_size, update->num_groups);
+}
 
 CL_API_ENTRY cl_int
 POname (clUpdateMutableCommandsKHR) (
@@ -32,7 +109,7 @@ POname (clUpdateMutableCommandsKHR) (
   const cl_command_buffer_update_type_khr *config_types,
   const void **configs)
 {
-  cl_int errcode;
+  cl_int errcode = CL_SUCCESS;
 
   POCL_RETURN_ERROR_COND ((!IS_CL_OBJECT_VALID (command_buffer)),
                           CL_INVALID_COMMAND_BUFFER_KHR);
@@ -43,121 +120,45 @@ POname (clUpdateMutableCommandsKHR) (
   POCL_RETURN_ERROR_COND ((command_buffer->is_mutable == CL_FALSE),
                           CL_INVALID_OPERATION);
 
+  POCL_RETURN_ERROR_COND (((config_types == NULL) != (num_configs == 0)),
+                          CL_INVALID_VALUE);
+  POCL_RETURN_ERROR_COND (((configs == NULL) != (num_configs == 0)),
+                          CL_INVALID_VALUE);
+  if (num_configs == 0)
+    return CL_SUCCESS;
+
+  /* Check all the configs before applying any of them: on error, none of
+   * the updates are preserved. */
+  pocl_ndrange_update *updates
+    = calloc (num_configs, sizeof (pocl_ndrange_update));
+  POCL_RETURN_ERROR_COND ((updates == NULL), CL_OUT_OF_HOST_MEMORY);
+
+  /* Enqueues copy the commands under the same lock. */
+  POCL_LOCK (command_buffer->mutex);
   for (cl_uint i = 0; i < num_configs; ++i)
     {
-      POCL_RETURN_ERROR_COND (
-        (config_types[i] != CL_STRUCTURE_TYPE_MUTABLE_DISPATCH_CONFIG_KHR),
-        CL_INVALID_VALUE);
-      POCL_RETURN_ERROR_COND ((configs[i] == NULL), CL_INVALID_VALUE);
+      errcode = pocl_check_dispatch_config (command_buffer, config_types[i],
+                                            configs[i], &updates[i]);
+      if (errcode != CL_SUCCESS)
+        goto ERROR;
     }
 
   for (cl_uint i = 0; i < num_configs; ++i)
     {
-      const cl_mutable_dispatch_config_khr *cfg
-        = (const cl_mutable_dispatch_config_khr *)configs[i];
-      cl_device_id dev = NULL;
-      if (cfg->command->device)
-        dev = cfg->command->device;
-      else if (command_buffer->queues)
-        dev = command_buffer->queues[cfg->command->queue_idx]->device;
-      else
-        POCL_RETURN_ERROR_ON(1, CL_INVALID_COMMAND_BUFFER_KHR,
-                             "Command buffer has no assigned device\n");
-
-      cl_mutable_dispatch_fields_khr support
-        = dev ? dev->cmdbuf_mutable_dispatch_capabilities : 0;
-      POCL_RETURN_ERROR_COND (
-        (cfg->command->type != CL_COMMAND_NDRANGE_KERNEL), CL_INVALID_VALUE);
-      POCL_RETURN_ERROR_ON((support == 0), CL_INVALID_DEVICE,
-                           "The device does not support any mutable fields\n");
-
-      POCL_RETURN_ERROR_COND ((cfg->num_args > 0
-         && ((support & CL_MUTABLE_DISPATCH_ARGUMENTS_KHR) == 0)),
-        CL_INVALID_VALUE);
-      POCL_RETURN_ERROR_COND ((cfg->num_svm_args > 0
-         && ((support & CL_MUTABLE_DISPATCH_ARGUMENTS_KHR) == 0)),
-        CL_INVALID_VALUE);
-      POCL_RETURN_ERROR_COND ((cfg->num_exec_infos > 0
-         && ((support & CL_MUTABLE_DISPATCH_EXEC_INFO_KHR) == 0)),
-        CL_INVALID_VALUE);
-      POCL_RETURN_ERROR_COND ((cfg->global_work_offset != NULL
-         && ((support & CL_MUTABLE_DISPATCH_GLOBAL_WORK_OFFSET_KHR) == 0)),
-        CL_INVALID_VALUE);
-      POCL_RETURN_ERROR_COND ((cfg->global_work_size != NULL
-         && ((support & CL_MUTABLE_DISPATCH_GLOBAL_WORK_SIZE_KHR) == 0)),
-        CL_INVALID_VALUE);
-      POCL_RETURN_ERROR_COND ((cfg->local_work_size != NULL
-         && ((support & CL_MUTABLE_DISPATCH_LOCAL_WORK_SIZE_KHR) == 0)),
-        CL_INVALID_VALUE);
-
-      cl_uint program_dev_i = cfg->command->program_device_i;
-      cl_kernel kernel = cfg->command->command.run.kernel;
-      cl_device_id realdev = pocl_real_dev (dev);
-      cl_uint work_dim = cfg->work_dim
-          ? cfg->work_dim
-          : cfg->command->command.run.pc.work_dim;
-      unsigned copy_size = sizeof (size_t) * work_dim;
-
-      /* PoCL does not store Global worksize, only the number of WGs.
-       * recalculate Global worksize */
-      size_t *LS = cfg->command->command.run.pc.local_size;
-      size_t *NG = cfg->command->command.run.pc.num_groups;
-      size_t orig_global_work_size[] = { LS[0] * NG[0],
-                                       LS[1] * NG[1],
-                                       LS[2] * NG[2]};
-      const size_t *global_work_offset = cfg->global_work_offset
-          ? cfg->global_work_offset
-          : cfg->command->command.run.pc.global_offset;
-      const size_t *global_work_size = cfg->global_work_size
-          ? cfg->global_work_size
-          : orig_global_work_size;
-      const size_t *local_work_size = cfg->local_work_size
-          ? cfg->local_work_size
-          : cfg->command->command.run.pc.local_size;
-
-      size_t total_work_size = local_work_size[0];
-      if (work_dim > 1)
-        total_work_size *= local_work_size[1];
-      if (work_dim > 2)
-        total_work_size *= local_work_size[2];
-      POCL_RETURN_ERROR_ON ((total_work_size == 0), CL_INVALID_VALUE,
-          "Total local worksize == 0\n");
-
-      POCL_RETURN_ERROR_ON ((global_work_size[0] % local_work_size[0]),
-          CL_INVALID_VALUE, "GWS[0] (%zu) %% LWS[0] (%zu) != 0\n",
-          global_work_size[0], local_work_size[0]);
-      if (work_dim > 1) {
-      POCL_RETURN_ERROR_ON ((global_work_size[1] % local_work_size[1]),
-          CL_INVALID_VALUE, "GWS[1] (%zu) %% LWS[1] (%zu) != 0\n",
-          global_work_size[1], local_work_size[1]);
-      }
-      if (work_dim > 2) {
-      POCL_RETURN_ERROR_ON ((global_work_size[2] % local_work_size[2]),
-          CL_INVALID_VALUE, "GWS[2] (%zu) %% LWS[2] (%zu) != 0\n",
-          global_work_size[2], local_work_size[2]);
-      }
-
-      memcpy (cfg->command->command.run.pc.local_size,
-              local_work_size, copy_size);
-      POCL_MSG_PRINT_INFO ("UPDATE MUTABLE CMD: NEW LOCAL_SIZE %zu %zu %zu\n",
-                     local_work_size[0], local_work_size[1],
-                     local_work_size[2]);
-      memcpy (cfg->command->command.run.pc.global_offset,
-              global_work_offset, copy_size);
-      POCL_MSG_PRINT_INFO ("UPDATE MUTABLE CMD: NEW GLOBAL_OFFSET %zu %zu %zu\n",
-                     global_work_offset[0],
-                     global_work_offset[1],
-                     global_work_offset[2]);
-      size_t num_groups[3] = {0,0,0};
-      num_groups[0] = global_work_size[0] / local_work_size[0];
-      num_groups[1] = (work_dim > 1) ? (global_work_size[1] / local_work_size[1]) : 1;
-      num_groups[2] = (work_dim > 2) ? (global_work_size[2] / local_work_size[2]) : 1;
-      memcpy (cfg->command->command.run.pc.num_groups,
-              num_groups, copy_size);
-      POCL_MSG_PRINT_INFO ("UPDATE MUTABLE CMD: NEW NUM_GROUPS %zu %zu %zu\n",
-                     num_groups[0], num_groups[1], num_groups[2]);
+      const cl_mutable_dispatch_config_khr *cfg = configs[i];
+      _cl_command_run *run = &cfg->command->command.run;
+      memcpy (run->pc.global_offset, updates[i].global_offset,
+              sizeof (updates[i].global_offset));
+      memcpy (run->pc.local_size, updates[i].local_size,
+              sizeof (updates[i].local_size));
+      memcpy (run->pc.num_groups, updates[i].num_groups,
+              sizeof (updates[i].num_groups));
+      run->local_size_specified = updates[i].local_size_specified;
     }
 
-  return CL_SUCCESS;
+ERROR:
+  POCL_UNLOCK (command_buffer->mutex);
+  free (updates);
+  return errcode;
 }
 POsym (clUpdateMutableCommandsKHR)

@@ -48,6 +48,8 @@ struct cmdbuf_ext
   clReleaseCommandBufferKHR_fn clReleaseCommandBufferKHR;
   clGetCommandBufferInfoKHR_fn clGetCommandBufferInfoKHR;
   clRemapCommandBufferKHR_fn clRemapCommandBufferKHR;
+  clUpdateMutableCommandsKHR_fn clUpdateMutableCommandsKHR;
+  clGetMutableCommandInfoKHR_fn clGetMutableCommandInfoKHR;
 };
 
 /* Resolve the entry points for `platform`. Returns 0, or 77 (the ctest skip
@@ -79,6 +81,8 @@ cmdbuf_load_ext (cl_platform_id platform, struct cmdbuf_ext *ext)
   CMDBUF_GET (clReleaseCommandBufferKHR);
   CMDBUF_GET (clGetCommandBufferInfoKHR);
   CMDBUF_GET (clRemapCommandBufferKHR);
+  CMDBUF_GET (clUpdateMutableCommandsKHR);
+  CMDBUF_GET (clGetMutableCommandInfoKHR);
   return 0;
 
 #undef CMDBUF_GET

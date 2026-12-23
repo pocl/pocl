@@ -39,7 +39,7 @@ Runtime fixes & features
 
 * `cl_khr_command_buffer` has been updated to version 1.0.0, together with
   `cl_khr_command_buffer_multi_device` 0.9.2 and
-  `cl_khr_command_buffer_mutable_dispatch` 0.9.4. A command buffer can be
+  `cl_khr_command_buffer_mutable_dispatch` 0.9.5. A command buffer can be
   enqueued again while a previous submission is in flight, there is no longer
   a pending state, and `CL_COMMAND_BUFFER_SIMULTANEOUS_USE_KHR` now requires
   `cl_khr_command_buffer_mutable_dispatch`. Substitute queues passed to
@@ -68,6 +68,17 @@ Runtime fixes & features
   `CL_COMMAND_BUFFER_CAPABILITY_SIMULTANEOUS_USE_KHR` command-buffer capability
   for remote devices, which forwarded them from the server's device but did
   not support them.
+* `clUpdateMutableCommandsKHR` now applies all of its updates or none of
+  them, returns `CL_INVALID_OPERATION` for fields that were not made
+  updatable when the command was recorded or for a different `work_dim`,
+  and picks a new local size when the global size of a command recorded
+  without one changes. `CL_MUTABLE_COMMAND_PROPERTIES_ARRAY_KHR` returns the
+  properties of the command instead of those of its command buffer, and
+  `clRemapCommandBufferKHR` no longer fails on mutable command buffers with
+  ND-range commands.
+* `clUpdateMutableCommandsKHR` is now serialized with the enqueues, remaps
+  and mutable command queries of the same command buffer, which could
+  observe a partially updated command when run from other threads.
 
 ===========================
 Driver-specific features
