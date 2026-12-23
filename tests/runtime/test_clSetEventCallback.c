@@ -83,13 +83,18 @@ void callback_function(cl_event event,
   return;
 }
 
-/* Stores the status that the callback got to user_data. */
+typedef struct
+{
+  cl_int status;   /* the status that the callback got */
+  cl_event called; /* user event, completed by the callback */
+} callback_result;
+
 static void CL_CALLBACK
 store_status (cl_event event, cl_int event_command_status, void *user_data)
 {
-  LOCK;
-  *(cl_int *)user_data = event_command_status;
-  UNLOCK;
+  callback_result *result = (callback_result *)user_data;
+  result->status = event_command_status;
+  clSetUserEventStatus (result->called, CL_COMPLETE);
 }
 
 /* When a command is terminated by an error, its callbacks must get the error
@@ -97,13 +102,28 @@ store_status (cl_event event, cl_int event_command_status, void *user_data)
 static int
 test_error_status (cl_context context, cl_command_queue queue)
 {
-  /* CL_QUEUED is never passed to a callback, use it for "not called". */
-  cl_int before = CL_QUEUED, dependent = CL_QUEUED;
-  cl_int after = CL_QUEUED, after_running = CL_QUEUED;
+  enum
+  {
+    BEFORE,
+    DEPENDENT,
+    AFTER,
+    AFTER_RUNNING,
+    NUM_CALLBACKS
+  };
+  callback_result results[NUM_CALLBACKS];
+  cl_event called[NUM_CALLBACKS];
   cl_int marker_status = CL_QUEUED;
   cl_event user_event = NULL, marker = NULL;
   cl_int err;
-  int i, all_called = 0;
+  int i;
+
+  for (i = 0; i < NUM_CALLBACKS; ++i)
+    {
+      called[i] = clCreateUserEvent (context, &err);
+      CHECK_OPENCL_ERROR_IN ("clCreateUserEvent");
+      results[i].status = CL_QUEUED;
+      results[i].called = called[i];
+    }
 
   user_event = clCreateUserEvent (context, &err);
   CHECK_OPENCL_ERROR_IN ("clCreateUserEvent");
@@ -112,40 +132,35 @@ test_error_status (cl_context context, cl_command_queue queue)
   CHECK_CL_ERROR (clFlush (queue));
 
   /* registered before the event fails */
-  CHECK_CL_ERROR (
-    clSetEventCallback (user_event, CL_COMPLETE, store_status, &before));
-  CHECK_CL_ERROR (
-    clSetEventCallback (marker, CL_COMPLETE, store_status, &dependent));
+  CHECK_CL_ERROR (clSetEventCallback (user_event, CL_COMPLETE, store_status,
+                                      &results[BEFORE]));
+  CHECK_CL_ERROR (clSetEventCallback (marker, CL_COMPLETE, store_status,
+                                      &results[DEPENDENT]));
 
   CHECK_CL_ERROR (clSetUserEventStatus (user_event, CL_OUT_OF_RESOURCES));
 
   /* registered when the event has already failed */
-  CHECK_CL_ERROR (
-    clSetEventCallback (user_event, CL_COMPLETE, store_status, &after));
-  CHECK_CL_ERROR (
-    clSetEventCallback (user_event, CL_RUNNING, store_status, &after_running));
+  CHECK_CL_ERROR (clSetEventCallback (user_event, CL_COMPLETE, store_status,
+                                      &results[AFTER]));
+  CHECK_CL_ERROR (clSetEventCallback (user_event, CL_RUNNING, store_status,
+                                      &results[AFTER_RUNNING]));
 
-  for (i = 0; i < 10 && !all_called; ++i)
-    {
-      if (i > 0)
-        sleep (1);
-      LOCK;
-      all_called = before != CL_QUEUED && dependent != CL_QUEUED
-                   && after != CL_QUEUED && after_running != CL_QUEUED;
-      UNLOCK;
-    }
-  TEST_ASSERT (all_called);
+  /* Waiting for user_event and marker isn't enough, their callbacks can still
+   * be running after that. */
+  CHECK_CL_ERROR (clWaitForEvents (NUM_CALLBACKS, called));
 
   CHECK_CL_ERROR (clGetEventInfo (marker, CL_EVENT_COMMAND_EXECUTION_STATUS,
                                   sizeof (marker_status), &marker_status,
                                   NULL));
   TEST_ASSERT (marker_status < 0);
 
-  TEST_ASSERT (before == CL_OUT_OF_RESOURCES);
-  TEST_ASSERT (dependent == marker_status);
-  TEST_ASSERT (after == CL_OUT_OF_RESOURCES);
-  TEST_ASSERT (after_running == CL_OUT_OF_RESOURCES);
+  TEST_ASSERT (results[BEFORE].status == CL_OUT_OF_RESOURCES);
+  TEST_ASSERT (results[DEPENDENT].status == marker_status);
+  TEST_ASSERT (results[AFTER].status == CL_OUT_OF_RESOURCES);
+  TEST_ASSERT (results[AFTER_RUNNING].status == CL_OUT_OF_RESOURCES);
 
+  for (i = 0; i < NUM_CALLBACKS; ++i)
+    CHECK_CL_ERROR (clReleaseEvent (called[i]));
   CHECK_CL_ERROR (clReleaseEvent (marker));
   CHECK_CL_ERROR (clReleaseEvent (user_event));
 
