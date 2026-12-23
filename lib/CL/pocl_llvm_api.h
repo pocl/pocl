@@ -108,7 +108,6 @@ POCL_EXPORT bool getModuleBoolMetadata (const llvm::Module &mod,
  * Module - optional. If non-NULL, it must be a pointer to Module.
  * The constructed PassManager instance will run the passes on the Module.
  * OptL - optimize for speed (0 to 3 are valid)
- * SizeL - optimize for size
  * Vectorize - whether to invoke the vectorizer (only used for legacy PM)
  */
 POCL_EXPORT void populateModulePM (void *Passes,
@@ -116,6 +115,18 @@ POCL_EXPORT void populateModulePM (void *Passes,
                                    unsigned OptL,
                                    bool Vectorize = true,
                                    llvm::TargetMachine *TM = nullptr);
+
+/**
+ * Runs the -O<OptL> module pipeline that Clang runs on the front-end output,
+ * without automatic unrolling and vectorization, using the device's target
+ * machine. -Os and -Oz run the -O2 pipeline, steered by the optsize and
+ * minsize function attributes, as Clang does since LLVM 23. TrackAssignments
+ * runs Clang's assignment tracking for the debug info first.
+ */
+void optimizeFrontendModule (llvm::Module &Mod,
+                             cl_device_id Dev,
+                             unsigned OptL,
+                             bool TrackAssignments);
 
 extern std::string CurrentWgMethod;
 

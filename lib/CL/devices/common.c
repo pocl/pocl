@@ -871,9 +871,11 @@ pocl_cpu_build_hash (cl_device_id device)
 {
   char *res = calloc(1000, sizeof(char));
   /* "divrem": kernels no longer rely on a SIGFPE handler to survive integer
-     division by zero, so reject binaries built when they did. */
-  snprintf (res, 1000, "cpu-%s-%s-divrem", HOST_DEVICE_BUILD_HASH,
-            device->llvm_cpu);
+     division by zero, so reject binaries built when they did. Generic
+     work-group functions size the stack growth of unrolled barrier loops for
+     the maximum work-group size, which POCL_MAX_WORK_GROUP_SIZE can lower. */
+  snprintf (res, 1000, "cpu-%s-%s-divrem-wg%zu", HOST_DEVICE_BUILD_HASH,
+            device->llvm_cpu, device->max_work_group_size);
   return res;
 }
 

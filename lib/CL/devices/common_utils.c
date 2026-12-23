@@ -323,6 +323,11 @@ pocl_cpu_init_common (cl_device_id device, unsigned dev_i)
 
   pocl_init_default_device_infos (device, HOST_DEVICE_EXTENSIONS);
 
+  /* An eighth of the 8 MiB stack of the pthread workers and of a typical main
+     thread, as several loops and the rest of the work-group function's frame
+     add up. */
+  device->max_unrolled_stack_growth = 1024 * 1024;
+
 #ifdef HOST_CPU_ENABLE_JIT
   /* Bring up the process-global JIT and latch the device's load mode for its
      lifetime (see pocl_cpu_device_uses_jit()). A bring-up failure
