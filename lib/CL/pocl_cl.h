@@ -1440,6 +1440,9 @@ struct _cl_device_id {
   cl_device_unified_shared_memory_capabilities_intel single_shared_usm_capabs;
   cl_device_unified_shared_memory_capabilities_intel cross_shared_usm_capabs;
   cl_device_unified_shared_memory_capabilities_intel system_shared_usm_capabs;
+  /* Set if the device keeps its own copy of USM host and shared allocations
+     which is not coherent with the host's memory. */
+  cl_bool host_usm_not_host_coherent;
 
   // cl_khr_device_uuid
   cl_uchar device_uuid[CL_UUID_SIZE_KHR];

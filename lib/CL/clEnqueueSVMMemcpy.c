@@ -26,6 +26,15 @@
 #include "pocl_shared.h"
 #include "pocl_util.h"
 
+/* Returns non-zero if the raw pointer is a USM host or shared allocation. */
+static int
+pocl_raw_ptr_is_host_side_usm (const pocl_raw_ptr *ptr)
+{
+  return ptr != NULL && ptr->kind == POCL_RAW_PTR_INTEL_USM
+         && (ptr->usm_properties.alloc_type == CL_MEM_TYPE_HOST_INTEL
+             || ptr->usm_properties.alloc_type == CL_MEM_TYPE_SHARED_INTEL);
+}
+
 cl_int
 pocl_svm_memcpy_common (cl_command_buffer_khr command_buffer,
                         cl_command_queue command_queue,
@@ -67,6 +76,16 @@ pocl_svm_memcpy_common (cl_command_buffer_khr command_buffer,
 
   pocl_raw_ptr *src_svm_ptr = pocl_find_raw_ptr_with_vm_ptr (context, src_ptr);
   pocl_raw_ptr *dst_svm_ptr = pocl_find_raw_ptr_with_vm_ptr (context, dst_ptr);
+
+  /* USM host/shared allocations of such devices are copied as plain host
+     memory, transferring the data to/from the host side. */
+  if (device->host_usm_not_host_coherent)
+    {
+      if (pocl_raw_ptr_is_host_side_usm (src_svm_ptr))
+        src_svm_ptr = NULL;
+      if (pocl_raw_ptr_is_host_side_usm (dst_svm_ptr))
+        dst_svm_ptr = NULL;
+    }
 
   /* TODO: Command buffering. */
   if (src_svm_ptr != NULL && dst_svm_ptr != NULL)

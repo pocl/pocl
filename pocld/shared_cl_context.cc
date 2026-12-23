@@ -1521,7 +1521,7 @@ int SharedCLContext::buildOrLinkProgram(
     const char *FdenormalStr = "-fdenormal-fp-math=positive-zero";
     auto FdenormalPos = opts.find(FdenormalStr);
     if (FdenormalPos != opts.npos) {
-      opts.replace(FdenormalPos, FdenormalPos + ::strlen(FdenormalStr),
+      opts.replace(FdenormalPos, ::strlen(FdenormalStr),
                    "-cl-denorms-are-zero");
     }
   }
