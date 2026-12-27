@@ -2,9 +2,9 @@
 #
 # With a vector math library, the loop vectorizer may call its vector
 # variants (_ZGV* for libmvec and SLEEF, __svml_* for SVML, _simd_* for
-# Darwin's libsystem_m) directly instead of emitting vector intrinsics. A
-# variant or intrinsic call means the builtin was vectorized. (Vector library
-# declarations alone don't: they are added even when the calls stay scalar.)
+# Darwin's libsystem_m) directly instead of emitting vector intrinsics, so
+# these checks accept either call. (Vector library declarations alone don't
+# count: they are added even when the calls stay scalar.)
 
 # CHECK-DAG: call {{.*}}{{@llvm\.sin\.v|@_ZGV[A-Za-z0-9]+_sinf\(|@__svml_sinf[0-9]+\(|@_simd_sin_f4\(}}
 # CHECK-DAG: call {{.*}}{{@llvm\.cos\.v|@_ZGV[A-Za-z0-9]+_cosf\(|@__svml_cosf[0-9]+\(|@_simd_cos_f4\(}}
