@@ -575,7 +575,9 @@ int pocl_jit_initialize(const char *TripleStr, const char *CPU) {
   /* CPU codegen vectorizes libm calls (expf, sinf, ...) into a vector-math
      library's symbols (e.g. _ZGVdN8v_expf, __svml_expf8). The library is chosen
      at configure time, matching codegen's veclib selection in pocl_llvm_wg.cc;
-     expose that same one to the JIT so the symbols resolve. */
+     expose that same one to the JIT so the symbols resolve. Darwin's
+     libsystem_m is part of libSystem, whose symbols LLJIT's process-symbol
+     generator already resolves. */
 #if defined(ENABLE_HOST_CPU_VECTORIZE_LIBMVEC)
   /* The configured SONAME first (e.g. SLEEF's libsleefgnuabi.so.3 when LIBMVEC was pointed
      at it, so we don't depend on a system libmvec), then the configure-time path, then the
