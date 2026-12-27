@@ -41,6 +41,10 @@ add_symlink_to_built_opencl_dynlib("vecbuiltin")
 
 add_test_pocl(NAME "examples/vecbuiltin" COMMAND "vecbuiltin" LLVM_FILECHECK "vecbuiltin.fc" WORKITEM_HANDLER "loopvec")
 
+if(ENABLE_HOST_CPU_VECTORIZE_DARWIN_LIBSYSTEM_M)
+  add_test_pocl(NAME "examples/vecbuiltin_darwin_libsystem_m" COMMAND "vecbuiltin" LLVM_FILECHECK "vecbuiltin_darwin_libsystem_m.fc" ONLY_FILECHECK 1 WORKITEM_HANDLER "loopvec")
+endif()
+
 if(ENABLE_HOST_CPU_VECTORIZE_SVML)
   add_test(NAME "cpu_jit/vecbuiltin_svml"
     COMMAND "${CMAKE_COMMAND}" "-Dtest_cmd=$<TARGET_FILE:vecbuiltin>"

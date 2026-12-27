@@ -1,0 +1,8 @@
+# test that the loop vectorizer calls libsystem_m's vector variants
+# with ENABLE_HOST_CPU_VECTORIZE_DARWIN_LIBSYSTEM_M
+
+# CHECK-DAG: call {{.*}}@_simd_sin_f4(
+# CHECK-DAG: call {{.*}}@_simd_cos_f4(
+# CHECK-DAG: call {{.*}}@_simd_pow_f4(
+# CHECK-DAG: call {{.*}}@_simd_exp_f4(
+# CHECK-DAG: call {{.*}}@_simd_tan_f4(
