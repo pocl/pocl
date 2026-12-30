@@ -426,7 +426,8 @@ work_group_scheduler (kernel_run_command *k,
     void *arguments = alloca (sizeof (void *) * num_args);
     void *arguments2 = alloca (sizeof (void *) * num_args);
     struct pocl_context pc;
-    void *local_mem = malloc (scheduler.local_mem_size);
+    void *local_mem
+      = pocl_aligned_malloc (MAX_EXTENDED_ALIGNMENT, scheduler.local_mem_size);
 
     pocl_setup_kernel_arg_array_with_locals ((void **)arguments,
                                              (void **)arguments2, k, local_mem,
@@ -462,7 +463,7 @@ work_group_scheduler (kernel_run_command *k,
     pocl_free_kernel_arg_array_with_locals ((void **)arguments,
                                             (void **)arguments2, k);
 
-    free (local_mem);
+    pocl_aligned_free (local_mem);
     free (pc.printf_buffer);
 #pragma omp critical
     k->execution_failed |= execution_failed;
