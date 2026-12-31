@@ -103,6 +103,8 @@ bool VariableUniformityAnalysisResult::runOnFunction(
   /* Do the actual analysis on-demand except for the basic block
      divergence analysis. */
   uniformityCache_[&F].clear();
+  undoLog_.clear();
+  undoDepth_ = 0;
 
   for (llvm::LoopInfo::iterator i = LI.begin(), e = LI.end(); i != e; ++i) {
     llvm::Loop *L = *i;
@@ -260,6 +262,8 @@ VariableUniformityAnalysisResult::lookupUniformity(llvm::Function *F,
     return nullptr;
   if (I->second.Handle != V) {
     // the cached value was deleted, and V reuses its address
+    if (undoDepth_ > 0)
+      undoLog_.push_back(UndoEntry{F, V, I->second});
     Cache.erase(I);
     return nullptr;
   }
@@ -328,12 +332,14 @@ bool VariableUniformityAnalysisResult::isUniform(llvm::Function *F,
        c) the stored data is uniform
 
        Because alloca data can be modified in loops and thus be dependent on
-       itself, we need a bit involved mechanism to handle it. First create 
-       a copy of the uniformity cache, then assume the alloca itself is uniform, 
-       then check if all the stores to the alloca contain uniform data. If
-       our initial assumption was wrong, restore the cache from the backup.
+       itself, we need a bit involved mechanism to handle it. Record an undo
+       checkpoint, then assume the alloca itself is uniform, then check if all
+       the stores to the alloca contain uniform data. If our initial assumption
+       was wrong, roll back only the cache entries modified since the
+       checkpoint.
     */
-    UniformityCache backupCache(uniformityCache_);
+    const size_t UndoCheckpoint = undoLog_.size();
+    ++undoDepth_;
     setUniform(F, V);
 
     bool isUniformAlloca = true;
@@ -391,9 +397,20 @@ bool VariableUniformityAnalysisResult::isUniform(llvm::Function *F,
       }
     }
 
+    --undoDepth_;
     if (!isUniformAlloca) {
       // restore the old uniform data as our guess was wrong
-      uniformityCache_ = backupCache;
+      while (undoLog_.size() > UndoCheckpoint) {
+        UndoEntry Entry = std::move(undoLog_.back());
+        undoLog_.pop_back();
+        UniformityIndex &Cache = uniformityCache_[Entry.F];
+        if (Entry.Prev.has_value())
+          Cache[Entry.V] = std::move(*Entry.Prev);
+        else
+          Cache.erase(Entry.V);
+      }
+    } else if (undoDepth_ == 0) {
+      undoLog_.clear();
     }
     setUniform(F, V, isUniformAlloca);
     
@@ -490,6 +507,13 @@ void VariableUniformityAnalysisResult::setUniform(llvm::Function *F,
                                                   bool isUniform) {
 
   UniformityIndex &Cache = uniformityCache_[F];
+  if (undoDepth_ > 0) {
+    auto It = Cache.find(V);
+    if (It != Cache.end())
+      undoLog_.push_back(UndoEntry{F, V, It->second});
+    else
+      undoLog_.push_back(UndoEntry{F, V, std::nullopt});
+  }
   Cache[V] = UniformityEntry{llvm::WeakVH(V), isUniform};
 
 #ifdef DEBUG_UNIFORMITY_ANALYSIS
@@ -509,6 +533,8 @@ void VariableUniformityAnalysisResult::setUniform(llvm::Function *F,
 
 bool VariableUniformityAnalysisResult::doFinalization(llvm::Module & /*M*/) {
   uniformityCache_.clear();
+  undoLog_.clear();
+  undoDepth_ = 0;
   return true;
 }
 

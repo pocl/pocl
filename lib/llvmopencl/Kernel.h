@@ -28,6 +28,7 @@ IGNORE_COMPILER_WARNING("-Wmaybe-uninitialized")
 #include <llvm/ADT/Twine.h>
 POP_COMPILER_DIAGS
 IGNORE_COMPILER_WARNING("-Wunused-parameter")
+#include <llvm/ADT/DenseMap.h>
 #include <llvm/ADT/SmallVector.h>
 #include <llvm/Analysis/LoopInfo.h>
 #include <llvm/IR/Dominators.h>
@@ -39,7 +40,10 @@ namespace pocl {
   class Kernel : public llvm::Function {
   public:
     void getExitBlocks(llvm::SmallVectorImpl<llvm::BasicBlock *> &B);
-    ParallelRegion *createParallelRegionBefore(llvm::BasicBlock *B);
+    ParallelRegion *createParallelRegionBefore(
+        llvm::BasicBlock *B,
+        const llvm::DenseMap<const llvm::BasicBlock *, size_t> *BBOrder =
+            nullptr);
 
     ParallelRegion::ParallelRegionVector *
     getParallelRegions(llvm::LoopInfo &LI);

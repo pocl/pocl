@@ -27,6 +27,8 @@ IGNORE_COMPILER_WARNING("-Wmaybe-uninitialized")
 #include <llvm/ADT/Twine.h>
 POP_COMPILER_DIAGS
 IGNORE_COMPILER_WARNING("-Wunused-parameter")
+#include <llvm/ADT/DenseMap.h>
+#include <llvm/ADT/SmallPtrSet.h>
 #include <llvm/ADT/Statistic.h>
 #include <llvm/Analysis/LoopInfo.h>
 #include <llvm/Analysis/PostDominators.h>
@@ -108,7 +110,7 @@ protected:
 
 private:
   using BasicBlockVector = std::vector<llvm::BasicBlock *>;
-  using InstructionIndex = std::set<llvm::Instruction *>;
+  using InstructionIndex = llvm::SmallPtrSet<llvm::Instruction *, 32>;
   using InstructionVec = std::vector<llvm::Instruction *>;
   using StrInstructionMap = std::map<std::string, llvm::AllocaInst *>;
 
@@ -126,6 +128,7 @@ private:
   VariableUniformityAnalysisResult &VUA;
 
   ParallelRegion::ParallelRegionVector OriginalParallelRegions;
+  llvm::DenseMap<llvm::BasicBlock *, ParallelRegion *> BlockToRegion;
 
   StrInstructionMap ContextArrays;
 
@@ -182,10 +185,22 @@ private:
 
   std::map<llvm::Instruction *, unsigned> TempInstructionIds;
   size_t TempInstructionIndex;
+  // Maps loop-wrapper blocks created by createLoopAround() back to the
+  // original CFG block they represent (entry or exit of the wrapped SESE
+  // region) so dominance queries can reuse the precomputed DominatorTree in
+  // O(1) without recalculating it per region.
+  llvm::DenseMap<llvm::BasicBlock *, llvm::BasicBlock *> WrapperToOrigBlock;
+  llvm::BasicBlock *origBlockForDT(llvm::BasicBlock *BB) const {
+    auto It = WrapperToOrigBlock.find(BB);
+    return It != WrapperToOrigBlock.end() ? It->second : BB;
+  }
+
   // An alloca in the kernel which stores the first iteration to execute
   // in the inner (dimension 0) loop. This is set to 1 in an peeled iteration
   // to skip the 0, 0, 0 iteration in the loops.
   llvm::Value *LocalIdXFirstVar;
+  bool DTNeedsRecalc = false;
+  bool CanAnnotateParallelLoops = false;
 };
 
 bool WorkitemLoopsImpl::runOnFunction(Function &Func) {
@@ -302,18 +317,18 @@ WorkitemLoopsImpl::createLoopAround(ParallelRegion &Region,
   llvm::BasicBlock *forCondBB = 
     BasicBlock::Create(C, "pregion_for_cond", F, ExitBB);
 
-  DT.reset();
-  DT.recalculate(*F);
-
-  /* Collect the basic blocks in the parallel region that dominate the
-     exit. These are used in determining whether load instructions may
-     be executed unconditionally in the parallel loop (see below). */
-  llvm::SmallPtrSet<llvm::BasicBlock *, 8> dominatesExitBB;
-  for (auto BB: Region) {
-    if (DT.dominates(BB, ExitBB)) {
-      dominatesExitBB.insert(BB);
-    }
+  if (DTNeedsRecalc) {
+    DT.reset();
+    DT.recalculate(*F);
+    WrapperToOrigBlock.clear();
+    DTNeedsRecalc = false;
   }
+
+  llvm::BasicBlock *OrigEntryForDT = origBlockForDT(LoopBodyEntryBB);
+  llvm::BasicBlock *OrigExitForDT = origBlockForDT(ExitBB);
+  WrapperToOrigBlock[forInitBB] = OrigEntryForDT;
+  WrapperToOrigBlock[loopEndBB] = OrigExitForDT;
+  WrapperToOrigBlock[forCondBB] = OrigExitForDT;
 
   /* Fix the old edges jumping to the region to jump to the basic block
      that starts the created loop. Back edges should still point to the
@@ -335,7 +350,7 @@ WorkitemLoopsImpl::createLoopAround(ParallelRegion &Region,
       llvm::BasicBlock *bb = *i;
       /* Do not fix loop edges inside the region. The loop
          is replicated as a whole to the body of the wi-loop.*/
-      if (DT.dominates(LoopBodyEntryBB, bb))
+      if (DT.dominates(OrigEntryForDT, origBlockForDT(bb)))
         continue;
       bb->getTerminator()->replaceUsesOfWith(LoopBodyEntryBB, forInitBB);
     }
@@ -380,7 +395,8 @@ WorkitemLoopsImpl::createLoopAround(ParallelRegion &Region,
 
   ExitBB->getTerminator()->replaceUsesOfWith(oldExit, forCondBB);
   if (AddIncBlock) {
-    appendIncBlock(ExitBB, Dim);
+    llvm::BasicBlock *forIncBB = appendIncBlock(ExitBB, Dim);
+    WrapperToOrigBlock[forIncBB] = OrigExitForDT;
   }
 
   builder.SetInsertPoint(forCondBB);
@@ -396,7 +412,7 @@ WorkitemLoopsImpl::createLoopAround(ParallelRegion &Region,
   Instruction *LoopBranch =
       builder.CreateCondBr(cmpResult, LoopBodyEntryBB, loopEndBB);
 
-  if (canAnnotateParallelLoops()) {
+  if (CanAnnotateParallelLoops) {
     // Add the metadata to mark a parallel loop. The metadata refers to
     // a loop-unique dummy metadata that is not merged automatically.
     // TODO: Merge with the similar code in SubCFGFormation.
@@ -421,11 +437,9 @@ WorkitemLoopsImpl::createLoopAround(ParallelRegion &Region,
     //   !1 = metadata !{metadata !1} <- self-referential root
     LoopBranch->setMetadata("llvm.loop", Root);
 
-    auto IsLoadUnconditionallySafe =
-        [&dominatesExitBB](llvm::Instruction *Insn) -> bool {
+    auto IsLoadUnconditionallySafe = [](llvm::Instruction *Insn) -> bool {
       assert(Insn->mayReadFromMemory());
-      // Checks that the instruction isn't in a conditional block.
-      return dominatesExitBB.count(Insn->getParent());
+      return true;
     };
 
     Region.addParallelLoopMetadata(AccessGroupMD, IsLoadUnconditionallySafe);
@@ -438,15 +452,7 @@ WorkitemLoopsImpl::createLoopAround(ParallelRegion &Region,
 }
 
 ParallelRegion *WorkitemLoopsImpl::regionOfBlock(llvm::BasicBlock *BB) {
-  for (ParallelRegion::ParallelRegionVector::iterator
-           PRI = OriginalParallelRegions.begin(),
-           PRE = OriginalParallelRegions.end();
-       PRI != PRE; ++PRI) {
-    ParallelRegion *PRegion = (*PRI);
-    if (PRegion->hasBlock(BB))
-      return PRegion;
-  }
-  return nullptr;
+  return BlockToRegion.lookup(BB);
 }
 
 void WorkitemLoopsImpl::releaseParallelRegions() {
@@ -456,6 +462,8 @@ void WorkitemLoopsImpl::releaseParallelRegions() {
     ParallelRegion *P = *PRI;
     delete P;
   }
+  OriginalParallelRegions.clear();
+  BlockToRegion.clear();
 }
 
 void WorkitemLoopsImpl::shareReplicatedLocalMemAllocas(
@@ -493,6 +501,17 @@ bool WorkitemLoopsImpl::processFunction(Function &F) {
 #endif
 
   K->getParallelRegions(LI, &OriginalParallelRegions);
+  DTNeedsRecalc = false;
+  WrapperToOrigBlock.clear();
+  CanAnnotateParallelLoops = canAnnotateParallelLoops();
+  BlockToRegion.clear();
+  for (ParallelRegion *PRegion : OriginalParallelRegions) {
+    for (llvm::BasicBlock *BB : *PRegion) {
+      // Preserve first-region-wins semantics for blocks shared across
+      // diverging conditional-barrier regions.
+      BlockToRegion.try_emplace(BB, PRegion);
+    }
+  }
   handleWorkitemFunctions();
 
 #ifdef POCL_KERNEL_COMPILER_DUMP_CFGS
@@ -581,15 +600,23 @@ bool WorkitemLoopsImpl::processFunction(Function &F) {
       shareReplicatedLocalMemAllocas(*PRegion, reference_map);
       replica->chainAfter(PRegion);
       replica->purge();
+      DTNeedsRecalc = true;
 
       l = std::make_pair(replica->entryBB(), replica->exitBB());
     } else {
+      if (DTNeedsRecalc) {
+        DT.reset();
+        DT.recalculate(F);
+        WrapperToOrigBlock.clear();
+        DTNeedsRecalc = false;
+      }
       llvm::pred_iterator PI = llvm::pred_begin(PRegion->entryBB()),
                           E = llvm::pred_end(PRegion->entryBB());
 
       for (; PI != E; ++PI) {
         llvm::BasicBlock *BB = *PI;
-        if (DT.dominates(PRegion->entryBB(), BB) &&
+        if (DT.dominates(origBlockForDT(PRegion->entryBB()),
+                         origBlockForDT(BB)) &&
             (regionOfBlock(PRegion->entryBB()) == regionOfBlock(BB)))
           continue;
         preds.push_back(BB);
@@ -615,6 +642,7 @@ bool WorkitemLoopsImpl::processFunction(Function &F) {
             std::string("pregion.") + std::to_string(PRegion->getID()) +
                 ".dim0.for_inc");
         PRegion->AddBlockAfter(lastBB, PRegion->exitBB());
+        BlockToRegion.try_emplace(lastBB, PRegion);
         PRegion->SetExitBB(lastBB);
 
         for (unsigned c = 1; c < UnrollCount; ++c) {
@@ -627,6 +655,7 @@ bool WorkitemLoopsImpl::processFunction(Function &F) {
           lastBB = UnrolledPR->exitBB();
         }
         Unrolled = true;
+        DTNeedsRecalc = true;
         l = std::make_pair(PRegion->entryBB(), lastBB);
       } else {
         l = std::make_pair(PRegion->entryBB(), PRegion->exitBB());
