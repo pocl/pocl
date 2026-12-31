@@ -65,7 +65,9 @@ void Kernel::getExitBlocks(SmallVectorImpl<llvm::BasicBlock *> &B) {
 }
 
 /* @todo Move to ParallelRegion.cc */
-ParallelRegion *Kernel::createParallelRegionBefore(llvm::BasicBlock *B) {
+ParallelRegion *Kernel::createParallelRegionBefore(
+    llvm::BasicBlock *B,
+    const llvm::DenseMap<const llvm::BasicBlock *, size_t> *BBOrder) {
 
   BasicBlock *RegionEntryBarrier = NULL;
   // The original entry basic block of the parallel region, before creating the
@@ -145,6 +147,8 @@ ParallelRegion *Kernel::createParallelRegionBefore(llvm::BasicBlock *B) {
   assert(BlocksInRegion.count(OrigEntry) != 0);
 
   // We got all the blocks in a region, create it.
+  if (BBOrder != nullptr)
+    return ParallelRegion::Create(BlocksInRegion, OrigEntry, Exit, *BBOrder);
   return ParallelRegion::Create(BlocksInRegion, OrigEntry, Exit);
 }
 
@@ -166,6 +170,15 @@ void Kernel::getParallelRegions(
   SmallVector<BasicBlock *, 4> exit_blocks;
   getExitBlocks(exit_blocks);
 
+  // Precompute function basic-block order once so ParallelRegion::Create()
+  // preserves original function order in O(|R| log |R|) instead of scanning
+  // the full function per region.
+  DenseMap<const BasicBlock *, size_t> BBOrder;
+  BBOrder.reserve(size());
+  size_t BBIdx = 0;
+  for (const BasicBlock &BB : *this)
+    BBOrder[&BB] = BBIdx++;
+
   // We need to keep track of traversed barriers to detect back edges.
   SmallPtrSet<BasicBlock *, 8> found_barriers;
 
@@ -180,7 +193,7 @@ void Kernel::getParallelRegions(
     if (found_barriers.count(exit) != 0)
       continue;
 
-    while (ParallelRegion *PR = createParallelRegionBefore(exit)) {
+    while (ParallelRegion *PR = createParallelRegionBefore(exit, &BBOrder)) {
       assert(PR != NULL && !PR->empty() &&
              "Empty parallel region in kernel (contiguous barriers)!");
 

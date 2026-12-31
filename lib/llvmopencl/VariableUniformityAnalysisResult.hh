@@ -34,7 +34,9 @@ template <typename, typename...> class AnalysisManager;
 } // namespace llvm
 
 #include <map>
+#include <optional>
 
+#include <llvm/ADT/SmallVector.h>
 #include <llvm/IR/ValueHandle.h>
 
 namespace pocl {
@@ -70,9 +72,16 @@ private:
     llvm::WeakVH Handle;
     bool IsUniform;
   };
+  struct UndoEntry {
+    llvm::Function *F;
+    llvm::Value *V;
+    std::optional<UniformityEntry> Prev;
+  };
   using UniformityIndex = std::map<llvm::Value *, UniformityEntry>;
   using UniformityCache = std::map<llvm::Function *, UniformityIndex>;
   mutable UniformityCache uniformityCache_;
+  mutable llvm::SmallVector<UndoEntry, 16> undoLog_;
+  mutable unsigned undoDepth_ = 0;
 };
 
 } // namespace pocl

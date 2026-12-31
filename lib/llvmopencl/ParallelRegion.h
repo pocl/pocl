@@ -29,12 +29,13 @@ IGNORE_COMPILER_WARNING("-Wmaybe-uninitialized")
 #include <llvm/ADT/Twine.h>
 POP_COMPILER_DIAGS
 IGNORE_COMPILER_WARNING("-Wunused-parameter")
-#include <llvm/IR/BasicBlock.h>
-#include <llvm/IR/LLVMContext.h>
-#include <llvm/IR/CFG.h>
-#include <llvm/Transforms/Utils/ValueMapper.h>
+#include <llvm/ADT/DenseMap.h>
 #include <llvm/ADT/SmallPtrSet.h>
 #include <llvm/ADT/SmallVector.h>
+#include <llvm/IR/BasicBlock.h>
+#include <llvm/IR/CFG.h>
+#include <llvm/IR/LLVMContext.h>
+#include <llvm/Transforms/Utils/ValueMapper.h>
 POP_COMPILER_DIAGS
 
 #include <functional>
@@ -75,15 +76,20 @@ class Kernel;
     std::size_t size() const { return BBs_.size(); }
     bool empty() const { return BBs_.empty(); }
 
-    void push_back(llvm::BasicBlock *BB) { BBs_.push_back(BB); }
+    void push_back(llvm::BasicBlock *BB) {
+      BBs_.push_back(BB);
+      BBSet_.insert(BB);
+    }
 
     void insert(const_iterator pos, llvm::BasicBlock *BB) {
       BBs_.insert(pos, BB);
+      BBSet_.insert(BB);
     }
 
     template <typename InIteratorT>
     void insert(const_iterator pos, InIteratorT first, InIteratorT last) {
       BBs_.insert(pos, first, last);
+      BBSet_.insert(first, last);
     }
 
     /* BarrierBlock *getEntryBarrier(); */
@@ -112,7 +118,7 @@ class Kernel;
         llvm::MDNode *Identifier,
         std::function<bool(llvm::Instruction *)> IsLoadUnconditionallySafe);
 
-    bool hasBlock(llvm::BasicBlock *Block);
+    bool hasBlock(llvm::BasicBlock *Block) const;
 
     void InjectRegionPrintF();
     void InjectVariablePrintouts();
@@ -124,6 +130,11 @@ class Kernel;
     static ParallelRegion *
       Create(const llvm::SmallPtrSet<llvm::BasicBlock *, 8>& bbs,
              llvm::BasicBlock *entry, llvm::BasicBlock *exit);
+
+    static ParallelRegion *
+    Create(const llvm::SmallPtrSet<llvm::BasicBlock *, 8> &bbs,
+           llvm::BasicBlock *entry, llvm::BasicBlock *exit,
+           const llvm::DenseMap<const llvm::BasicBlock *, size_t> &BBOrder);
 
     static void GenerateTempNames(llvm::BasicBlock *bb);
 
@@ -138,6 +149,7 @@ class Kernel;
 
   private:
     BBContainer BBs_;
+    llvm::SmallPtrSet<llvm::BasicBlock *, 8> BBSet_;
 
     /// Cache for the instructions in the entry block that load the various WI
     /// ids.

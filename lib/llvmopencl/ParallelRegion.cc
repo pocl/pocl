@@ -250,7 +250,7 @@ ParallelRegion::purge()
     auto t = (*i)->getTerminator();
     for (unsigned ii = 0, ee = t->getNumSuccessors(); ii != ee; ++ii) {
       BasicBlock *successor = t->getSuccessor(ii);
-      if (count(begin(), end(), successor) == 0) {
+      if (!hasBlock(successor)) {
         // This successor is not on the parallel region, purge.
 #ifdef DEBUG_PURGE
           std::cerr 
@@ -347,17 +347,49 @@ ParallelRegion *ParallelRegion::Create(const SmallPtrSet<BasicBlock *, 8> &BBs,
   Function *F = Entry->getParent();
   for (Function::iterator i = F->begin(), e = F->end(); i != e; ++i) {
     BasicBlock *B = &*i;
-    for (SmallPtrSetIterator<BasicBlock *> j = BBs.begin(); j != BBs.end();
-         ++j) {
-      if (*j == B) {
-        NewRegion->push_back(&*i);
-        if (Entry == *j)
-          NewRegion->setEntryBBIndex(NewRegion->size() - 1);
-        else if (Exit == *j)
-          NewRegion->setExitBBIndex(NewRegion->size() - 1);
-        break;
-      }
+    if (BBs.count(B) != 0) {
+      NewRegion->push_back(B);
+      if (Entry == B)
+        NewRegion->setEntryBBIndex(NewRegion->size() - 1);
+      if (Exit == B)
+        NewRegion->setExitBBIndex(NewRegion->size() - 1);
     }
+  }
+
+  NewRegion->localizeIDLoads();
+#ifdef DEBUG_CREATE
+  assert(NewRegion->Verify());
+#endif
+
+  return NewRegion;
+}
+
+ParallelRegion *
+ParallelRegion::Create(const SmallPtrSet<BasicBlock *, 8> &BBs,
+                       BasicBlock *Entry, BasicBlock *Exit,
+                       const DenseMap<const BasicBlock *, size_t> &BBOrder) {
+  ParallelRegion *NewRegion = new ParallelRegion();
+
+  assert(Entry != NULL);
+  assert(Exit != NULL);
+
+  SmallVector<BasicBlock *, 8> OrderedBBs;
+  OrderedBBs.reserve(BBs.size());
+  for (BasicBlock *B : BBs) {
+    if (BBOrder.count(B) != 0)
+      OrderedBBs.push_back(B);
+  }
+  std::sort(OrderedBBs.begin(), OrderedBBs.end(),
+            [&BBOrder](const BasicBlock *A, const BasicBlock *B) {
+              return BBOrder.lookup(A) < BBOrder.lookup(B);
+            });
+
+  for (BasicBlock *B : OrderedBBs) {
+    NewRegion->push_back(B);
+    if (Entry == B)
+      NewRegion->setEntryBBIndex(NewRegion->size() - 1);
+    if (Exit == B)
+      NewRegion->setExitBBIndex(NewRegion->size() - 1);
   }
 
   NewRegion->localizeIDLoads();
@@ -381,7 +413,7 @@ ParallelRegion::Verify()
 
   for (iterator i = begin(), e = end(); i != e; ++i) {
     for (pred_iterator ii(*i), ee(*i, true); ii != ee; ++ii) {
-      if (count(begin(), end(), *ii) == 0) {
+      if (!hasBlock(*ii)) {
         if ((*i) != entryBB()) {
           dumpNames();
           std::cerr << "suspicious block: " << (*i)->getName().str() << std::endl;
@@ -547,8 +579,8 @@ ParallelRegion::AddBlockAfter(llvm::BasicBlock *block, llvm::BasicBlock *after)
     insert(afterPos, block);
 }
 
-bool ParallelRegion::hasBlock(llvm::BasicBlock *Block) {
-  return find(begin(), end(), Block) != end();
+bool ParallelRegion::hasBlock(llvm::BasicBlock *Block) const {
+  return BBSet_.count(Block) != 0;
 }
 
 /// Finds the instruction that loads an id of the work item in the
