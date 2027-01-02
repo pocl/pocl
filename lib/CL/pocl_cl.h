@@ -408,7 +408,7 @@ typedef enum
   POCL_ARG_TYPE_IMAGE = 2,
   POCL_ARG_TYPE_SAMPLER = 3,
   POCL_ARG_TYPE_PIPE = 4,
-  POCL_ARG_TYPE_MUTABLE = 0, /* POD type with mutable size, only used by DBKs */
+  POCL_ARG_TYPE_MUTABLE = 5, /* POD type with mutable size, only used by DBKs */
 } pocl_argument_type;
 
 #define ARG_IS_LOCAL(a) (a.address_qualifier == CL_KERNEL_ARG_ADDRESS_LOCAL)
