@@ -68,6 +68,8 @@ Runtime fixes & features
   `CL_COMMAND_BUFFER_CAPABILITY_SIMULTANEOUS_USE_KHR` command-buffer capability
   for remote devices, which forwarded them from the server's device but did
   not support them.
+* Fixed a crash in `clBuildProgram` for programs created with
+  `clCreateProgramWithBuiltInKernels` that have a kernel with scalar arguments.
 
 ===========================
 Driver-specific features

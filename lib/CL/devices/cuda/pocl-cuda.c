@@ -2134,6 +2134,7 @@ pocl_cuda_submit_kernel (CUstream stream, _cl_command_node *cmd,
           }
         case POCL_ARG_TYPE_SAMPLER:
         case POCL_ARG_TYPE_PIPE:
+        case POCL_ARG_TYPE_MUTABLE:
           POCL_ABORT ("Unhandled argument type for CUDA\n");
           break;
         }

@@ -48,7 +48,7 @@ set(C_PROGRAMS_TO_BUILD test_clFinish test_clGetDeviceInfo test_clGetEventInfo
   test_command_buffer_in_order
   test_command_buffer_multi_device test_queue_creation_with_hints
   test_remote_discovery test_dbk_color_convert test_subgroup_queries
-  test_image_normalized_conv)
+  test_image_normalized_conv test_builtin_kernel_args)
 
 if(HAVE_LLVM_SPIRV_LIB_ERROR_HANDLING)
   list(APPEND C_PROGRAMS_TO_BUILD test_clBuildProgram_unsupported_spirv)
@@ -162,6 +162,16 @@ add_test(NAME "runtime/test_program_binary_subdevices" COMMAND "test_program_bin
 set_tests_properties("runtime/test_program_binary_subdevices" PROPERTIES
   ENVIRONMENT "POCL_DEVICES=pthread basic"
   SKIP_RETURN_CODE 77)
+
+if(ENABLE_ALMAIF_DEVICE)
+  # the emulation device, with a builtin kernel that has scalar arguments
+  add_test(NAME "runtime/test_builtin_kernel_args" COMMAND "test_builtin_kernel_args")
+  set_tests_properties("runtime/test_builtin_kernel_args" PROPERTIES
+    ENVIRONMENT "POCL_DEVICES=almaif;POCL_ALMAIF0_PARAMETERS=0xE,10"
+    LABELS "almaif"
+    DEPENDS "pocl_version_check"
+    SKIP_RETURN_CODE 77)
+endif()
 
 add_test_pocl(NAME "runtime/test_event_free" COMMAND  "test_event_free" WORKITEM_HANDLER "loopvec")
 
